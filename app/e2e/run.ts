@@ -59,8 +59,8 @@ const repoRoot = dirname(appRoot)
 const apiRoot = join(repoRoot, 'api')
 const agentBrowserConfig = join(e2eDirectory, 'agent-browser.json')
 const host = '127.0.0.1'
-const port = 4173
-const baseUrl = `http://${host}:${port}/`
+const previewPort = await getFreePort()
+const baseUrl = `http://${host}:${previewPort}/`
 const session = `meowdoku-e2e-${process.pid}`
 const commandTimeoutMs = 30_000
 const serverTimeoutMs = 15_000
@@ -233,19 +233,20 @@ function waitForCell(label: string): void {
   expectEqual(visible.visible, true, `${label} visibility`)
 }
 
-function assertPortAvailable(): Promise<void> {
+function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer()
-    probe.once('error', (error) => {
-      reject(
-        new Error(`Cannot start Vite preview: ${host}:${port} is already in use`, {
-          cause: error,
-        }),
-      )
-    })
-    probe.listen(port, host, () => {
+    probe.once('error', reject)
+    probe.listen(0, host, () => {
+      const address = probe.address()
+      if (address === null || typeof address === 'string') {
+        probe.close()
+        reject(new Error('Could not determine a free port'))
+        return
+      }
+      const freePort = address.port
       probe.close(() => {
-        resolve()
+        resolve(freePort)
       })
     })
   })
@@ -407,7 +408,6 @@ async function waitForBoardState(
   )
 }
 
-await assertPortAvailable()
 let previewServer: ChildProcess | undefined
 let apiContainer: StartedTestContainer | undefined
 
@@ -431,7 +431,16 @@ try {
 
   previewServer = spawn(
     process.execPath,
-    [viteBin, 'preview', '--host', host, '--port', String(port), '--strictPort'],
+    [
+      viteBin,
+      'preview',
+      '--host',
+      host,
+      '--port',
+      String(previewPort),
+      '--strictPort',
+      '--bypass-lock',
+    ],
     {
       cwd: appRoot,
       env: {
