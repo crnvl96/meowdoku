@@ -37,9 +37,9 @@ type EvalResult = {
 
 type RuleFeedbackResult = {
   readonly firstInvalid: string
-  readonly normalColor: string
+  readonly normalBorderColor: string
   readonly secondAnimation: string
-  readonly secondColor: string
+  readonly secondBorderColor: string
   readonly secondInvalid: string
   readonly secondShadow: string
   readonly statusKind: string
@@ -549,9 +549,9 @@ function getRuleFeedback(): RuleFeedbackResult {
     const normalStyle = getComputedStyle(normal)
     return {
       firstInvalid: first.dataset.invalid ?? '',
-      normalColor: normalStyle.backgroundColor,
+      normalBorderColor: normalStyle.borderTopColor,
       secondAnimation: secondStyle.animationName,
-      secondColor: secondStyle.backgroundColor,
+      secondBorderColor: secondStyle.borderTopColor,
       secondInvalid: second.dataset.invalid ?? '',
       secondShadow: secondStyle.boxShadow,
       statusKind: status.dataset.status ?? '',
@@ -564,12 +564,12 @@ function getRuleFeedback(): RuleFeedbackResult {
     result === null ||
     !('firstInvalid' in result) ||
     typeof result.firstInvalid !== 'string' ||
-    !('normalColor' in result) ||
-    typeof result.normalColor !== 'string' ||
+    !('normalBorderColor' in result) ||
+    typeof result.normalBorderColor !== 'string' ||
     !('secondAnimation' in result) ||
     typeof result.secondAnimation !== 'string' ||
-    !('secondColor' in result) ||
-    typeof result.secondColor !== 'string' ||
+    !('secondBorderColor' in result) ||
+    typeof result.secondBorderColor !== 'string' ||
     !('secondInvalid' in result) ||
     typeof result.secondInvalid !== 'string' ||
     !('secondShadow' in result) ||
@@ -583,9 +583,9 @@ function getRuleFeedback(): RuleFeedbackResult {
   }
   return {
     firstInvalid: result.firstInvalid,
-    normalColor: result.normalColor,
+    normalBorderColor: result.normalBorderColor,
     secondAnimation: result.secondAnimation,
-    secondColor: result.secondColor,
+    secondBorderColor: result.secondBorderColor,
     secondInvalid: result.secondInvalid,
     secondShadow: result.secondShadow,
     statusKind: result.statusKind,
@@ -947,16 +947,16 @@ try {
   expectEqual(ruleFeedback.secondInvalid, 'true', 'second rule-breaking cell')
   expectEqual(ruleFeedback.statusKind, 'playing', 'status while rule broken')
   expectEqual(ruleFeedback.statusText, '2 of 8 cats placed.', 'progress while rule broken')
-  if (ruleFeedback.secondShadow === 'none') {
-    throw new Error('rule-breaking cell has no highlight box-shadow')
+  if (ruleFeedback.secondBorderColor === ruleFeedback.normalBorderColor) {
+    throw new Error('rule-breaking cell border is not red')
   }
-  if (ruleFeedback.secondColor === ruleFeedback.normalColor) {
-    throw new Error('rule-breaking cell does not have a distinct red fill')
+  if (ruleFeedback.secondShadow !== 'none') {
+    throw new Error('rule-breaking cell should not have a glow or shadow')
   }
-  if (ruleFeedback.secondAnimation === 'none') {
-    throw new Error('rule-breaking cell is missing its flash animation')
+  if (ruleFeedback.secondAnimation !== 'none') {
+    throw new Error('rule-breaking cell should not animate')
   }
-  console.log('✓ rule-breaking cats flash red without a bottom error message')
+  console.log('✓ rule-breaking cats get red borders without a bottom error message')
 
   agentBrowser(
     'mark cell while rule broken',
@@ -989,12 +989,18 @@ try {
   const correctedFeedback = getRuleFeedback()
   expectEqual(correctedFeedback.firstInvalid, 'false', 'corrected remaining cell')
   expectEqual(correctedFeedback.secondInvalid, 'false', 'cleared offending cell')
-  expectEqual(correctedFeedback.secondAnimation, 'none', 'cleared flash animation')
+  expectEqual(
+    correctedFeedback.secondBorderColor,
+    correctedFeedback.normalBorderColor,
+    'border restored after correction',
+  )
+  expectEqual(correctedFeedback.secondAnimation, 'none', 'cleared animation')
+  expectEqual(correctedFeedback.secondShadow, 'none', 'cleared shadow')
   expectEqual(correctedFeedback.statusText, '1 of 8 cats placed.', 'progress after correction')
   doubleClickCell('Row 1, column 2')
   waitForCell('Row 1, column 2: unmarked cell')
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'rule break cleanup save')
-  console.log('✓ correcting rule-breaking cats clears the red highlights')
+  console.log('✓ correcting rule-breaking cats clears the red borders')
 
   doubleClickCell('Row 1, column 2')
   waitForCell('Row 1, column 2: cell with a cat')
