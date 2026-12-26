@@ -121,6 +121,7 @@ app/                 React + TypeScript + Vite frontend
   src/components/    UI components
   src/game/          Frontend cell model + state transitions
   e2e/               agent-browser + Testcontainers E2E harness
+testdata/parity/     Shared JSON golden fixtures for TS/Go validation and rule parity
 docs/                Domain documentation
 dev/                 Development container entrypoint
 ```
@@ -174,7 +175,7 @@ E2E uses Testcontainers to build and start the real API image, so Docker must be
   - API: `httptest`, `testing/synctest`, fakes, injected clocks; no real network or wall clock.
   - App: Vitest, React Testing Library, deterministic fixtures; E2E via `agent-browser` and pinned `app/e2e/agent-browser.json`.
 - Use the pinned toolchains and tools from `api/go.mod` / `app/package.json`; do not install unpinned versions or use `@latest`.
-- Rules live in the Go domain as a pure evaluator separate from `Board` and `Puzzle`; the client stays online-only for now, with offline support planned later.
+- Rules are pure in both layers: TypeScript app evaluation and Go server validation. Shared JSON golden fixtures in `testdata/parity/` keep validation, violations, and solved outcomes aligned; the app still syncs board state online-only for now, with local-first sync planned later.
 - Add regression tests for bug fixes and run the applicable checks before committing.
 
 ## Environment reference

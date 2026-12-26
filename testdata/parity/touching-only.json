@@ -1,0 +1,119 @@
+{
+  "name": "touching violation",
+  "description": "Two diagonally adjacent cats in different regions break only the touching rule.",
+  "puzzle": {
+    "id": "4x4-golden",
+    "size": 4,
+    "regions": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      2,
+      2,
+      3,
+      3
+    ],
+    "difficulty": "easy",
+    "solution": [
+      {
+        "row": 0,
+        "col": 1
+      },
+      {
+        "row": 1,
+        "col": 3
+      },
+      {
+        "row": 2,
+        "col": 0
+      },
+      {
+        "row": 3,
+        "col": 2
+      }
+    ]
+  },
+  "board": {
+    "size": 4,
+    "cells": [
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "occupied"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "occupied"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      }
+    ]
+  },
+  "expected": {
+    "puzzleValid": true,
+    "boardValid": true,
+    "validPair": true,
+    "violations": [
+      {
+        "rule": "touching",
+        "cells": [
+          {
+            "row": 0,
+            "col": 2
+          },
+          {
+            "row": 1,
+            "col": 1
+          }
+        ]
+      }
+    ],
+    "solved": false
+  }
+}

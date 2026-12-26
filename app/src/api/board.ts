@@ -1,19 +1,11 @@
 import type { CellState } from '../game/cell'
 import { CELL_STATES } from '../game/cell'
+import type { BoardCell, BoardSnapshot } from '../game/factory'
 
-export type BoardCell = {
-  readonly state: CellState
-}
+export type { BoardCell, BoardSnapshot }
 
-export type Board = {
-  readonly size: number
-  readonly cells: ReadonlyArray<BoardCell>
+export type Board = BoardSnapshot & {
   readonly solved: boolean
-}
-
-export type BoardSnapshot = {
-  readonly size: number
-  readonly cells: ReadonlyArray<BoardCell>
 }
 
 const CELL_STATE_VALUES: ReadonlyArray<string> = CELL_STATES

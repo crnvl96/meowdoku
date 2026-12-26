@@ -6,7 +6,7 @@ The app owns the game: it defines or generates the puzzle and initial board, run
 
 The first version is deliberately simple: a static 4×4 puzzle lives in the app. We accept that the client has the full puzzle definition, including regions and the solution, because offline play and local rule evaluation need it.
 
-> Current build note: the repository still uses the server-seeded 4×4 starter board. This is the target boundary for the upcoming implementation; open points are tracked in [open decisions](open-decisions.md).
+> Current build note: the repository still uses the server-seeded 4×4 starter board. This is the target boundary for the upcoming implementation; open points are tracked in [the roadmap](../ROADMAP.md#open-questions-to-settle).
 
 ## Boundary at a glance
 
@@ -126,4 +126,4 @@ sequenceDiagram
 - Snapshots carry the puzzle definition and board, and the server accepts any valid board size.
 - Rules live in the app for instant offline feedback, while the Go domain remains the server-side gate; the two evaluations must stay aligned.
 - The client knows the puzzle regions and solution. This is an accepted trade-off for offline-first single-player play.
-- Save timing and coalescing will follow [the save requests proposal](save-requests.md); remaining implementation choices are listed in [open decisions](open-decisions.md).
+- Save timing and coalescing will follow [the save requests proposal](save-requests.md); remaining implementation choices are listed in [the roadmap](../ROADMAP.md#open-questions-to-settle).

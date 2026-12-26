@@ -1,0 +1,105 @@
+{
+  "name": "invalid puzzle with missing region",
+  "description": "A puzzle whose cells all use region 0 is rejected.",
+  "puzzle": {
+    "id": "4x4-golden",
+    "size": 4,
+    "regions": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "difficulty": "easy",
+    "solution": [
+      {
+        "row": 0,
+        "col": 1
+      },
+      {
+        "row": 1,
+        "col": 3
+      },
+      {
+        "row": 2,
+        "col": 0
+      },
+      {
+        "row": 3,
+        "col": 2
+      }
+    ]
+  },
+  "board": {
+    "size": 4,
+    "cells": [
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      },
+      {
+        "state": "unmarked"
+      }
+    ]
+  },
+  "expected": {
+    "puzzleValid": false,
+    "boardValid": true,
+    "validPair": false,
+    "violations": [],
+    "solved": false
+  }
+}

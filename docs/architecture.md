@@ -2,7 +2,7 @@
 
 Meowdoku is a cozy single-player puzzle. Marking a cell, seeing that a placement breaks a rule, or noticing the puzzle is solved should feel immediate and should never wait on a network round trip. The app owns the game experience, including local puzzle definition or generation; the server validates snapshots and owns durable state.
 
-This document describes the boundary the app and server are meant to keep as features grow. The current build implements only part of it. See [local-first generation and sync](local-first-sync.md) for the snapshot-generation boundary and [open decisions](open-decisions.md) for unresolved implementation choices.
+This document describes the boundary the app and server are meant to keep as features grow. The current build implements only part of it. See [local-first generation and sync](local-first-sync.md) for the snapshot-generation boundary and [the roadmap](../ROADMAP.md#open-questions-to-settle) for unresolved implementation choices.
 
 ```mermaid
 flowchart LR

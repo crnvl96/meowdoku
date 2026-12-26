@@ -63,7 +63,7 @@ E2E requires a Docker-compatible container runtime.
 - [Rules](docs/rules.md) — how to play: the goal, marks, and touch gestures
 - [Architecture](docs/architecture.md) — app and server responsibilities: gameplay, rules, and setup in the app; validation and persistence on the server
 - [Local-first generation and sync](docs/local-first-sync.md) — app-generated puzzles and boards, generic server validation gate, and snapshot persistence
-- [Open decisions](docs/open-decisions.md) — implementation questions still to settle before adopting local-first sync
+- [Roadmap and ideas](ROADMAP.md) — parking lot for unvetted ideas, frontend tooling options, and open questions to revisit later
 - [Save requests](docs/save-requests.md) — why per-cell saves overload the server and the proposal to coalesce them into one snapshot save
 - [Development guide](DEVELOPMENT.md) — Docker/local workflow, project layout, sqlc changes, verification, and coding notes
 - [Entities](docs/entities.md) — high-level domain model (`Cell`, `Board`, `Puzzle`, `RuleSet`) and their relationships

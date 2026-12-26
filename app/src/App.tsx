@@ -4,21 +4,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { BoardSnapshot } from './api/board'
 import { loadBoard, saveBoard } from './api/board'
 import { Cell } from './components/Cell/Cell'
-import { createCell, nextCellState } from './game/cell'
+import { nextCellState } from './game/cell'
+import { BOARD_SIZE, createBoard, createPuzzle } from './game/factory'
 
 import styles from './App.module.css'
 
-const DEFAULT_BOARD_SIZE = 4
-
-function createBoard(size: number): BoardSnapshot {
-  return {
-    cells: Array.from({ length: size * size }, () => createCell()),
-    size,
-  }
-}
-
 function App(): ReactElement {
-  const [board, setBoard] = useState<BoardSnapshot>(() => createBoard(DEFAULT_BOARD_SIZE))
+  const [puzzle] = useState(() => createPuzzle(BOARD_SIZE))
+  const [board, setBoard] = useState<BoardSnapshot>(() => createBoard(puzzle.size))
   const hasEdited = useRef(false)
 
   useEffect(() => {
