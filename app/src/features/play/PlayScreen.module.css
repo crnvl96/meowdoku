@@ -1,0 +1,5 @@
+.play {
+  display: grid;
+  place-items: center;
+  gap: var(--space-4);
+}

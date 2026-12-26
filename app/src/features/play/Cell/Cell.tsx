@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactElement } from 'react'
 
-import type { CellState } from '../../game/cell'
+import type { CellState } from '../../../game/cell'
 
 import styles from './Cell.module.css'
 

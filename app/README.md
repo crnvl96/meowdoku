@@ -48,6 +48,20 @@ Additional targets:
 - `make fmt` / `make fmt-check` / `make lint` / `make typecheck` / `make build` — individual checks
 - `make audit` — `pnpm audit --audit-level high` against the live advisory database; advisory and not part of the deterministic `check` gate
 
+## Source layout
+
+- `src/api/` — typed HTTP client for board snapshots.
+- `src/game/` — pure game domain: cells, puzzle factory, rules, validation.
+- `src/features/play/` — gameplay feature:
+  - `PlayScreen.tsx` — feature container composing the board and status.
+  - `useGameSession.ts` — stateful session hook for puzzle setup, loading, saving, and cell presses.
+  - `gameFeedback.ts` — pure derived state for violations, invalid cells, and status messages.
+  - `Board/`, `Cell/`, `GameStatus/` — presentational components with colocated CSS Modules and tests.
+- `src/styles/` — shared design tokens and global base styles.
+- `src/App.tsx` — thin application shell and composition root.
+
+Feature-specific components and state live inside the feature. Promote code to shared folders only when a second feature genuinely needs it.
+
 ## Styling
 
 - Component styles live next to their component in `*.module.css` files (CSS Modules).
