@@ -88,3 +88,45 @@ Client-reported statistics are useful but not tamper-proof. For a cozy single-pl
 - A completed gesture becomes a background save of the latest snapshot.
 - On load, the app asks for the puzzle and saved snapshot; if that fails, the game stays playable from what it already knows and catches up later.
 - Progress, metadata, and statistics build on the saved snapshot; they never become a requirement for playing.
+
+## Play session flow
+
+How playing a game moves between the player, the app, and the server:
+
+```mermaid
+sequenceDiagram
+    actor Player
+    participant App
+    participant Server
+    participant DB as SQLite
+
+    Player->>App: Open the game
+    App->>Server: Request puzzle and saved snapshot
+    Server->>DB: Load puzzle and saved board
+    DB-->>Server: Puzzle and snapshot
+    Server-->>App: Puzzle and snapshot
+    Note over App: If the server is unreachable,<br/>keep playing from what is<br/>already on the device
+
+    loop While playing
+        Player->>App: Tap, slide through, or clear cells
+        App->>App: Update local board immediately
+        App->>App: Evaluate rules locally
+        App-->>Player: Feedback, hints, solved state
+    end
+
+    App->>App: Coalesce the gesture into one snapshot
+    App-)Server: Save snapshot in background
+    Server->>Server: Check structure and puzzle match
+    Server->>DB: Persist snapshot
+    Server--)App: Confirm save or report failure
+    Note over App: On failure, keep playing<br/>and retry later
+
+    opt Valuable outcome: unlock, ranking, or purchase
+        App-)Server: Report completion
+        Server->>Server: Verify result from saved snapshot
+        Server->>DB: Store verified progress and statistics
+    end
+
+    App-)Server: Send progress and telemetry events
+    Server->>DB: Store metadata and statistics
+```
