@@ -429,8 +429,8 @@ async function checkPwaAssets(origin: string): Promise<void> {
     ['start_url', '/'],
     ['scope', '/'],
     ['display', 'standalone'],
-    ['theme_color', '#f4f2f9'],
-    ['background_color', '#f4f2f9'],
+    ['theme_color', '#fff8f2'],
+    ['background_color', '#fff8f2'],
   ]
   for (const [field, expected] of expectedFields) {
     if (manifest[field] !== expected) {
@@ -903,8 +903,8 @@ try {
     if (boardStyle.paddingTop === '0px' || boardStyle.paddingLeft === '0px') {
       throw new Error('board has no padding')
     }
-    if (bodyStyle.backgroundColor !== 'rgb(232, 213, 196)') {
-      throw new Error('page background is not nude: ' + bodyStyle.backgroundColor)
+    if (bodyStyle.backgroundColor !== 'rgb(255, 248, 242)') {
+      throw new Error('page background is not warm cream: ' + bodyStyle.backgroundColor)
     }
     if (cells.length !== 81) {
       throw new Error('board does not render 81 cells: ' + String(cells.length))
@@ -918,11 +918,18 @@ try {
     if (progressDots.length !== 9) {
       throw new Error('progress bar does not render 9 dots: ' + String(progressDots.length))
     }
+    if (progressDots.some((dot) => dot.querySelector('svg') === null)) {
+      throw new Error('progress tracker is missing cat silhouettes')
+    }
+    const ruleCards = document.querySelectorAll('[aria-label="How to play"] > li')
+    if (ruleCards.length !== 3) {
+      throw new Error('rule guide does not render 3 cards: ' + String(ruleCards.length))
+    }
     return { ok: true }
   })()`
   agentBrowser('theme and board layout', ['eval', themeScript], isEvalResult)
   console.log(
-    '✓ 9x9 board renders with unique region colors, a 9-dot progress bar, a white padded surface, and a nude background',
+    '✓ 9x9 board renders with warm cream styling, unique region colors, cat-tracker progress, rule cards, a white padded surface, and a cream background',
   )
 
   agentBrowser(

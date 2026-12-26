@@ -7,8 +7,8 @@
   width: 100%;
   aspect-ratio: 1;
   padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 0.0625rem solid transparent;
+  border-radius: var(--radius-cell);
   background-color: var(--cell-fill);
   color: var(--color-text);
   touch-action: none;
@@ -19,31 +19,6 @@
   transition:
     background-color 120ms ease-out,
     border-color 120ms ease-out;
-}
-
-.cell::after {
-  position: absolute;
-  inset: 0;
-  border: 0 solid var(--color-border);
-  border-radius: inherit;
-  content: '';
-  pointer-events: none;
-}
-
-.cell[data-region-bottom='true']::after {
-  border-bottom-width: 0.125rem;
-}
-
-.cell[data-region-left='true']::after {
-  border-left-width: 0.125rem;
-}
-
-.cell[data-region-right='true']::after {
-  border-right-width: 0.125rem;
-}
-
-.cell[data-region-top='true']::after {
-  border-top-width: 0.125rem;
 }
 
 button.cell {
@@ -57,52 +32,48 @@ button.cell {
   button.cell:hover {
     --cell-fill: color-mix(
       in srgb,
-      var(--cell-region-color, var(--color-surface)) 88%,
+      var(--cell-region-color, var(--color-surface)) 86%,
       var(--color-text)
     );
-    border-color: var(--color-text);
   }
 }
 
 button.cell:active {
   --cell-fill: color-mix(
     in srgb,
-    var(--cell-region-color, var(--color-surface)) 80%,
+    var(--cell-region-color, var(--color-surface)) 78%,
     var(--color-text)
   );
-  border-color: var(--color-text);
 }
 
 button.cell[data-invalid='true'] {
   z-index: 1;
   border-color: var(--color-danger-strong);
   box-shadow:
-    0 0 0 0.0625rem var(--color-danger-strong),
-    0 0 0.35rem color-mix(in srgb, var(--color-danger-strong) 40%, transparent);
-}
-
-button.cell[data-invalid='true']::after {
-  border-color: var(--color-danger-strong);
+    0 0 0 0.125rem var(--color-danger-strong),
+    0 0 0.75rem color-mix(in srgb, var(--color-danger-strong) 55%, transparent);
 }
 
 @keyframes invalid-pulse {
   0%,
   100% {
+    border-color: var(--color-danger-strong);
     box-shadow:
-      0 0 0 0.0625rem var(--color-danger-strong),
+      0 0 0 0.125rem var(--color-danger-strong),
       0 0 0.35rem color-mix(in srgb, var(--color-danger-strong) 40%, transparent);
   }
 
   50% {
+    border-color: var(--color-danger-strong);
     box-shadow:
-      0 0 0 0.125rem var(--color-danger-strong),
-      0 0 0.85rem color-mix(in srgb, var(--color-danger-strong) 75%, transparent);
+      0 0 0 0.1875rem var(--color-danger-strong),
+      0 0 0.95rem color-mix(in srgb, var(--color-danger-strong) 78%, transparent);
   }
 }
 
 button.cell:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
+  outline: 0.1875rem solid var(--color-text);
+  outline-offset: 0.125rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -127,24 +98,22 @@ button.cell:focus-visible {
     animation: none;
   }
 
-  button.cell[data-invalid='true']::after {
-    border-color: CanvasText;
-  }
-
   button.cell:focus-visible {
     outline-color: Highlight;
   }
 }
 
-.circle {
-  width: 55%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: currentColor;
+.cat {
+  width: 78%;
+  height: 78%;
+  filter: drop-shadow(0 0.0625rem 0.125rem rgb(44 41 46 / 22%));
+  pointer-events: none;
 }
 
 .cross {
-  font-size: clamp(1.25rem, 6vw, 2rem);
-  font-weight: 600;
+  color: var(--color-x-marker);
+  font-size: clamp(1.2rem, 5vw, 2rem);
+  font-weight: 900;
   line-height: 1;
+  text-shadow: 0 0.0625rem 0.125rem color-mix(in srgb, var(--color-text) 45%, transparent);
 }

@@ -1,6 +1,7 @@
 import type { CSSProperties, KeyboardEvent, ReactElement } from 'react'
 
 import type { CellState } from '../../../game/cell'
+import { CatFace } from '../CatFace'
 
 import styles from './Cell.module.css'
 
@@ -36,7 +37,7 @@ export type CellProps = {
 
 function Mark({ state }: { readonly state: CellState }): ReactElement | null {
   if (state === 'occupied') {
-    return <span aria-hidden="true" className={styles['circle']} />
+    return <CatFace className={styles['cat']} />
   }
   if (state === 'excluded') {
     return (

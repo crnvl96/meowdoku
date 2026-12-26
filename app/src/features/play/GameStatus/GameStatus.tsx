@@ -11,11 +11,34 @@ export type GameStatusProps = {
   readonly status: GameStatusValue
 }
 
+function CatSilhouette(): ReactElement {
+  return (
+    <svg
+      aria-hidden="true"
+      className={styles['cat']}
+      focusable="false"
+      viewBox="0 0 64 64"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        className={styles['catShape']}
+        d="M10 20 9 5l15 10a27 27 0 0 1 16 0L55 5l-1 15c4 4 6 9 6 15 0 14-12 24-28 24S4 49 4 35c0-6 2-11 6-15Z"
+      />
+    </svg>
+  )
+}
+
 export function GameStatus({ filledRegions, size, status }: GameStatusProps): ReactElement {
   if (status.kind === 'solved') {
     return (
       <p aria-live="polite" className={styles['status']} data-status="solved" role="status">
-        {status.message}
+        <span aria-hidden="true" className={styles['sparkle']}>
+          ✦
+        </span>
+        <span>{status.message}</span>
+        <span aria-hidden="true" className={styles['sparkle']}>
+          ✦
+        </span>
       </p>
     )
   }
@@ -43,7 +66,9 @@ export function GameStatus({ filledRegions, size, status }: GameStatusProps): Re
             data-region={String(region)}
             key={region}
             style={style}
-          />
+          >
+            <CatSilhouette />
+          </span>
         )
       })}
     </div>

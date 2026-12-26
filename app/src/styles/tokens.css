@@ -1,50 +1,42 @@
 :root {
   color-scheme: light;
 
-  /* Root Loops palette: https://rootloops.sh?sugar=7&colors=6&sogginess=4&flavor=1&fruit=10&milk=0 */
-  --palette-foreground: #f4f2f9;
-  --palette-black: #261d35;
-  --palette-red: #d97780;
-  --palette-green: #7aa860;
-  --palette-yellow: #bc904f;
-  --palette-blue: #6b9bd9;
-  --palette-magenta: #b77ed1;
-  --palette-cyan: #52a9a9;
-  --palette-bright-black: #584875;
-  --palette-bright-red: #e6949a;
-  --palette-bright-green: #8ebf73;
-  --palette-bright-yellow: #d3a563;
-  --palette-bright-blue: #88b1e5;
-  --palette-bright-magenta: #c899de;
-  --palette-bright-cyan: #63c0bf;
-  --palette-bright-white: #e5dff1;
-
-  /* Light theme derived from the palette. */
-  --color-bg: #e8d5c4;
+  /* Meowdoku cozy palette. */
+  --color-bg: #fff8f2;
   --color-board-bg: #ffffff;
-  --color-surface: var(--color-board-bg);
-  --color-text: var(--palette-black);
-  --color-border: var(--palette-bright-black);
-  --color-danger: var(--palette-red);
-  --color-danger-strong: #e11d48;
-  --color-success: var(--palette-green);
+  --color-surface: #fdf1e7;
+  --color-board-frame: #f3e6da;
+  --color-text: #6d4c32;
+  --color-border: #d6c5b8;
+  --color-border-soft: #ead9cb;
+  --color-accent: #d18349;
+  --color-blush: #ea94a7;
+  --color-gold: #ffd452;
+  --color-danger: #e85d5d;
+  --color-danger-strong: #e85d5d;
+  --color-success: #74c55d;
+  --color-x-marker: #ffffff;
 
-  /* Nine distinct region colors cover every supported board size without repeats. */
-  --color-region-0: #e6949a;
-  --color-region-1: #e8aa76;
-  --color-region-2: #dfc56a;
-  --color-region-3: #8ebf73;
-  --color-region-4: #63c0bf;
-  --color-region-5: #88b1e5;
-  --color-region-6: #9695df;
-  --color-region-7: #c899de;
-  --color-region-8: #df92c4;
+  /* Nine distinct board region colors cover every supported board size without repeats. */
+  --color-region-0: #e9c241;
+  --color-region-1: #4b9e9c;
+  --color-region-2: #e09132;
+  --color-region-3: #a36544;
+  --color-region-4: #825db5;
+  --color-region-5: #526fa4;
+  --color-region-6: #74c55d;
+  --color-region-7: #5cbce8;
+  --color-region-8: #f4a6bf;
 
-  --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: ui-rounded, 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
 
   --space-2: 0.5rem;
+  --space-3: 0.75rem;
   --space-4: 1rem;
 
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+  --radius-cell: 0.5rem;
 }

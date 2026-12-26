@@ -100,8 +100,8 @@ Game feedback is a derived classification of the evaluated board rather than a s
 to one of those states, a set of invalid cells, and a set of filled regions. Rule violations do not
 create a separate status or interrupt play; they are returned as `invalidCells`, which render with
 emphasized red borders so the player can correct them and keep playing. While playing, `GameStatus`
-renders one dot per region colored with that region's color and filled when the region contains a
-cat; on solved it renders the solved message instead.
+renders one cat silhouette per region colored with that region's color and filled when the region
+contains a cat; on solved it renders the solved message instead.
 
 ## Not modeled as state machines
 
