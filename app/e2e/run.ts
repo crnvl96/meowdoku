@@ -359,7 +359,7 @@ function touchSlideCells(fromIndex: number, toIndex: number): void {
       new PointerEvent('pointerdown', { ...eventInit, clientX: startX, clientY: startY }),
     )
     await new Promise((resolve) => setTimeout(resolve, 20))
-    window.dispatchEvent(
+    from.dispatchEvent(
       new PointerEvent('pointermove', { ...eventInit, clientX: endX, clientY: endY }),
     )
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -399,7 +399,13 @@ function linkHrefs(html: string, rel: string): ReadonlyArray<string> {
 }
 
 async function checkPwaAssets(origin: string): Promise<void> {
-  const manifest: unknown = await (await fetchOk(`${origin}manifest.webmanifest`)).json()
+  const html = await (await fetchOk(origin)).text()
+  const manifestLinks = linkHrefs(html, 'manifest')
+  const manifestHref = manifestLinks[0]
+  if (manifestLinks.length !== 1 || manifestHref === undefined) {
+    throw new Error('index.html should link one web app manifest')
+  }
+  const manifest: unknown = await (await fetchOk(new URL(manifestHref, origin).href)).json()
   if (!isPwaManifest(manifest)) {
     throw new Error('manifest.webmanifest is not an object')
   }
@@ -446,10 +452,6 @@ async function checkPwaAssets(origin: string): Promise<void> {
     }
   }
 
-  const html = await (await fetchOk(origin)).text()
-  if (linkHrefs(html, 'manifest').length !== 1) {
-    throw new Error('index.html should link one web app manifest')
-  }
   for (const meta of [
     'name="apple-mobile-web-app-capable" content="yes"',
     'name="apple-mobile-web-app-status-bar-style" content="default"',
@@ -475,12 +477,18 @@ async function checkPwaAssets(origin: string): Promise<void> {
   }
 
   const serviceWorker = await (await fetchOk(`${origin}sw.js`)).text()
-  if (!serviceWorker.includes('/index.html') || !serviceWorker.includes('CACHE_NAME')) {
-    throw new Error('sw.js does not precache the app shell')
+  if (
+    serviceWorker.includes('__BUILD_HASH__') ||
+    serviceWorker.includes('__PRECACHE_URLS__') ||
+    !serviceWorker.includes('/index.html') ||
+    !serviceWorker.includes('/manifest.webmanifest') ||
+    !/\/assets\/index-[^"']+\.js/.test(serviceWorker)
+  ) {
+    throw new Error('sw.js was not rendered with precached app assets')
   }
 }
 
-function waitForControlledServiceWorker(): Promise<void> {
+async function waitForControlledServiceWorker(): Promise<void> {
   const script = `(async () => {
     if (!('serviceWorker' in navigator)) {
       return { active: false, controlled: false }
@@ -491,39 +499,58 @@ function waitForControlledServiceWorker(): Promise<void> {
       controlled: navigator.serviceWorker.controller !== null,
     }
   })()`
-  return (async (): Promise<void> => {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      try {
-        const { result } = agentBrowser('service worker state', ['eval', script], isEvalResult)
-        if (
-          typeof result === 'object' &&
-          result !== null &&
-          'active' in result &&
-          result.active === true &&
-          'controlled' in result &&
-          result.controlled === true
-        ) {
-          return
-        }
-      } catch {
-        // The service worker may still be registering.
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try {
+      const { result } = agentBrowser('service worker state', ['eval', script], isEvalResult)
+      if (
+        typeof result === 'object' &&
+        result !== null &&
+        'active' in result &&
+        result.active === true &&
+        'controlled' in result &&
+        result.controlled === true
+      ) {
+        return
       }
-      await sleep(50)
+    } catch {
+      // The service worker may still be registering.
     }
-    throw new Error('Timed out waiting for an active, controlling service worker')
-  })()
+    await sleep(50)
+  }
+  throw new Error('Timed out waiting for an active, controlling service worker')
 }
 
 function doubleClickCell(labelPrefix: string): void {
   const selector = `button[aria-label^="${labelPrefix}:"]`
+  // agent-browser dblclick omits the second click and dblclick in headless Chrome; emit that browser sequence directly.
   const script = `(() => {
     const cell = document.querySelector(${JSON.stringify(selector)})
     if (!(cell instanceof HTMLElement)) {
       throw new Error('cell not found')
     }
-    for (const type of ['click', 'click', 'dblclick']) {
-      cell.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
+    const rect = cell.getBoundingClientRect()
+    const clientX = rect.left + rect.width / 2
+    const clientY = rect.top + rect.height / 2
+    const pointerInit = {
+      bubbles: true,
+      button: 0,
+      cancelable: true,
+      clientX,
+      clientY,
+      isPrimary: true,
+      pointerId: 19,
+      pointerType: 'mouse',
     }
+    for (const detail of [1, 2]) {
+      cell.dispatchEvent(new PointerEvent('pointerdown', pointerInit))
+      cell.dispatchEvent(new PointerEvent('pointerup', pointerInit))
+      cell.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY, detail }),
+      )
+    }
+    cell.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX, clientY, detail: 2 }),
+    )
     return { ok: true }
   })()`
   agentBrowser(`double click ${labelPrefix}`, ['eval', script], isObject)
@@ -683,12 +710,12 @@ const emptyBoardStates: ReadonlyArray<string> = Array.from(
   () => 'unmarked',
 )
 
-function boardStatesWith(index: number, state: string): ReadonlyArray<string> {
-  return emptyBoardStates.map((value, cellIndex) => (cellIndex === index ? state : value))
-}
-
 function boardStatesWithStates(states: Readonly<Record<number, string>>): ReadonlyArray<string> {
   return emptyBoardStates.map((value, cellIndex) => states[cellIndex] ?? value)
+}
+
+function boardStatesWith(index: number, state: string): ReadonlyArray<string> {
+  return boardStatesWithStates({ [index]: state })
 }
 
 async function waitForBoardState(

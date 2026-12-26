@@ -44,7 +44,7 @@ describe('loadBoard', (): void => {
   })
 
   it.each([
-    ['not an object', 'nope', 'Invalid board response'],
+    ['not an object', 'nope', 'Invalid board snapshot'],
     ['invalid size', { cells: [], size: 0 }, 'Invalid board size'],
     ['wrong cell count', { cells: [], size: 1 }, 'Invalid board cells'],
     ['invalid cell entry', { cells: [null], size: 1 }, 'Invalid cell state'],
@@ -57,7 +57,7 @@ describe('loadBoard', (): void => {
 })
 
 describe('saveBoard', (): void => {
-  it('sends the snapshot to the API and returns the saved board', async (): Promise<void> => {
+  it('sends the snapshot to the API', async (): Promise<void> => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
         cells: [{ state: 'occupied' }],
@@ -66,12 +66,8 @@ describe('saveBoard', (): void => {
     )
     vi.stubGlobal('fetch', fetchMock)
 
-    const board = await saveBoard({ cells: [{ state: 'occupied' }], size: 1 })
+    await saveBoard({ cells: [{ state: 'occupied' }], size: 1 })
 
-    expect(board).toEqual({
-      cells: [{ state: 'occupied' }],
-      size: 1,
-    })
     expect(fetchMock).toHaveBeenCalledWith('/api/board', {
       body: JSON.stringify({ cells: [{ state: 'occupied' }], size: 1 }),
       headers: {

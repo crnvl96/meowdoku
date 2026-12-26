@@ -1,82 +1,35 @@
-import type { CellState } from '../game/cell'
-import { CELL_STATES } from '../game/cell'
-import type { BoardCell, BoardSnapshot } from '../game/factory'
+import type { BoardSnapshot } from '../game/board'
+import { parseBoardSnapshot } from '../game/board'
 
-export type { BoardCell, BoardSnapshot }
+const BOARD_ENDPOINT = '/api/board'
+const JSON_ACCEPT_HEADERS = { Accept: 'application/json' }
 
-const CELL_STATE_VALUES: ReadonlyArray<string> = CELL_STATES
-
-type RawBoard = {
-  readonly cells?: unknown
-  readonly size?: unknown
-}
-
-type RawCell = {
-  readonly state?: unknown
-}
-
-function isRawBoard(value: unknown): value is RawBoard {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isRawCell(value: unknown): value is RawCell {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isCellState(value: unknown): value is CellState {
-  return typeof value === 'string' && CELL_STATE_VALUES.includes(value)
-}
-
-export function parseBoardSnapshot(value: unknown): BoardSnapshot {
-  if (!isRawBoard(value)) {
-    throw new Error('Invalid board response')
-  }
-  const { cells, size } = value
-  if (typeof size !== 'number' || !Number.isInteger(size) || size <= 0) {
-    throw new Error('Invalid board size')
-  }
-  if (!Array.isArray(cells) || cells.length !== size * size) {
-    throw new Error('Invalid board cells')
-  }
-
-  const parsedCells: Array<BoardCell> = []
-  for (const cell of cells) {
-    if (!isRawCell(cell) || !isCellState(cell.state)) {
-      throw new Error('Invalid cell state')
-    }
-    parsedCells.push({ state: cell.state })
-  }
-  return {
-    cells: parsedCells,
-    size,
-  }
-}
-
-async function readBoardResponse(response: Response): Promise<BoardSnapshot> {
+async function requestBoard(init: RequestInit): Promise<Response> {
+  const response = await fetch(BOARD_ENDPOINT, init)
   if (!response.ok) {
     throw new Error(`Board request failed with status ${String(response.status)}`)
   }
+  return response
+}
+
+export async function loadBoard(): Promise<BoardSnapshot> {
+  const response = await requestBoard({
+    cache: 'no-store',
+    headers: JSON_ACCEPT_HEADERS,
+    method: 'GET',
+  })
   const payload: unknown = await response.json()
   return parseBoardSnapshot(payload)
 }
 
-export async function loadBoard(): Promise<BoardSnapshot> {
-  const response = await fetch('/api/board', {
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-    method: 'GET',
-  })
-  return readBoardResponse(response)
-}
-
-export async function saveBoard(snapshot: BoardSnapshot): Promise<BoardSnapshot> {
-  const response = await fetch('/api/board', {
+export async function saveBoard(snapshot: BoardSnapshot): Promise<void> {
+  const response = await requestBoard({
     body: JSON.stringify(snapshot),
     headers: {
-      Accept: 'application/json',
+      ...JSON_ACCEPT_HEADERS,
       'Content-Type': 'application/json',
     },
     method: 'PUT',
   })
-  return readBoardResponse(response)
+  await response.text()
 }

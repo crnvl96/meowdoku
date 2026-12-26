@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -69,6 +70,14 @@ func TestNewBoardRejectsInvalidSize(t *testing.T) {
 	for _, size := range []int{0, -1, -8} {
 		_, err := NewBoard(size, nil)
 		if !errors.Is(err, ErrInvalidBoardSize) {
+			t.Fatalf("NewBoard(%d) error = %v, want %v", size, err, ErrInvalidBoardSize)
+		}
+	}
+}
+
+func TestNewBoardRejectsOverflowingSize(t *testing.T) {
+	for _, size := range []int{math.MaxInt, math.MaxInt/2 + 2} {
+		if _, err := NewBoard(size, nil); !errors.Is(err, ErrInvalidBoardSize) {
 			t.Fatalf("NewBoard(%d) error = %v, want %v", size, err, ErrInvalidBoardSize)
 		}
 	}

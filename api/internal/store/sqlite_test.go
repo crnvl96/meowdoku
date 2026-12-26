@@ -47,12 +47,12 @@ func TestSaveBoardPersistsAcrossReopen(t *testing.T) {
 		t.Fatalf("OpenSQLite() error = %v", err)
 	}
 
-	cells := make([]game.Cell, 16)
+	cells := make([]game.Cell, 4)
 	for index := range cells {
 		cells[index] = game.NewCell()
 	}
 	cells[0] = game.Cell{State: game.StateOccupied}
-	board, err := game.NewBoard(4, cells)
+	board, err := game.NewBoard(2, cells)
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
@@ -77,8 +77,8 @@ func TestSaveBoardPersistsAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBoard() error = %v", err)
 	}
-	if loaded.Size != 4 || len(loaded.Cells) != 16 {
-		t.Fatalf("loaded board = %+v, want size 4 with 16 cells", loaded)
+	if loaded.Size != 2 || len(loaded.Cells) != 4 {
+		t.Fatalf("loaded board = %+v, want size 2 with 4 cells", loaded)
 	}
 	if loaded.Cells[0].State != game.StateOccupied {
 		t.Fatalf("loaded state = %q, want %q", loaded.Cells[0].State, game.StateOccupied)
@@ -126,7 +126,7 @@ func TestOpenSQLiteMemory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBoard() error = %v", err)
 	}
-	if board.Size != 4 {
-		t.Fatalf("board.Size = %d, want 4", board.Size)
+	if board.Size != starterBoardSize {
+		t.Fatalf("board.Size = %d, want %d", board.Size, starterBoardSize)
 	}
 }

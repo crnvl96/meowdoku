@@ -31,10 +31,8 @@ func OpenSQLite(ctx context.Context, path string) (*SQLite, error) {
 	if path == "" {
 		return nil, errors.New("database path must not be empty")
 	}
-	if path != ":memory:" {
-		if err := os.MkdirAll(filepath.Dir(path), databaseFileDir); err != nil {
-			return nil, fmt.Errorf("create database directory: %w", err)
-		}
+	if err := os.MkdirAll(filepath.Dir(path), databaseFileDir); err != nil {
+		return nil, fmt.Errorf("create database directory: %w", err)
 	}
 
 	sqlDB, err := sql.Open("sqlite", path)
@@ -60,7 +58,6 @@ func OpenSQLite(ctx context.Context, path string) (*SQLite, error) {
 	return store, nil
 }
 
-// Close closes the database.
 func (s *SQLite) Close() error {
 	if err := s.db.Close(); err != nil {
 		return fmt.Errorf("close sqlite: %w", err)

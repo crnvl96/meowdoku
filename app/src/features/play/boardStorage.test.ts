@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BoardSnapshot } from '../../api/board'
-import { readStoredBoard, storeBoard } from './boardStorage'
+import type { BoardSnapshot } from '../../game/board'
+import { BOARD_STORAGE_KEY, readStoredBoard, storeBoard } from './boardStorage'
 
 const board: BoardSnapshot = {
   cells: [
@@ -45,7 +45,7 @@ describe('boardStorage', (): void => {
     ['invalid pending', JSON.stringify({ cells: board.cells, pending: 'yes', size: board.size })],
     ['invalid board', JSON.stringify({ cells: [{ state: 'sleeping' }], pending: false, size: 1 })],
   ])('ignores an unreadable stored value: %s', (_name, raw): void => {
-    window.localStorage.setItem('meowdoku.board.v1', raw)
+    window.localStorage.setItem(BOARD_STORAGE_KEY, raw)
 
     expect(readStoredBoard()).toBeNull()
   })

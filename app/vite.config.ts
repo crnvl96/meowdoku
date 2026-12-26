@@ -1,4 +1,3 @@
-// https://vite.dev/config/
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -8,6 +7,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 const apiTarget = process.env['MEOWDOKU_API_URL'] ?? 'http://127.0.0.1:8080'
+const apiProxy = { '/api': apiTarget }
+const buildHashPlaceholder = '__BUILD_HASH__'
+const precacheUrlsPlaceholder = "'__PRECACHE_URLS__'"
 
 function listFiles(directory: string, base = ''): Array<string> {
   return readdirSync(join(directory, base), { withFileTypes: true }).flatMap((entry) => {
@@ -17,10 +19,10 @@ function listFiles(directory: string, base = ''): Array<string> {
 }
 
 function pwaPlugin(): Plugin {
+  let outputDirectory = resolve(import.meta.dirname, 'dist')
   return {
     apply: 'build',
     closeBundle(): void {
-      const outputDirectory = resolve(import.meta.dirname, 'dist')
       const files = listFiles(outputDirectory)
         .filter((file) => file !== 'sw.js')
         .sort()
@@ -35,11 +37,17 @@ function pwaPlugin(): Plugin {
       }
 
       const template = readFileSync(resolve(import.meta.dirname, 'pwa/service-worker.js'), 'utf8')
+      if (!template.includes(buildHashPlaceholder) || !template.includes(precacheUrlsPlaceholder)) {
+        throw new Error('The service worker template is missing PWA build placeholders')
+      }
       const serviceWorker = template
-        .replace('__BUILD_HASH__', hash.digest('hex').slice(0, 12))
-        .replace("'__PRECACHE_URLS__'", JSON.stringify(precacheUrls))
+        .replace(buildHashPlaceholder, hash.digest('hex').slice(0, 12))
+        .replace(precacheUrlsPlaceholder, JSON.stringify(precacheUrls))
 
       writeFileSync(join(outputDirectory, 'sw.js'), serviceWorker)
+    },
+    configResolved(config): void {
+      outputDirectory = resolve(config.root, config.build.outDir)
     },
     name: 'meowdoku-pwa',
   }
@@ -48,14 +56,10 @@ function pwaPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), pwaPlugin()],
   preview: {
-    proxy: {
-      '/api': apiTarget,
-    },
+    proxy: apiProxy,
   },
   server: {
-    proxy: {
-      '/api': apiTarget,
-    },
+    proxy: apiProxy,
   },
   test: {
     environment: 'jsdom',

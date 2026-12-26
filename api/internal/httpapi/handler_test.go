@@ -66,7 +66,7 @@ func requestJSON(
 	return rec
 }
 
-func decodeBoardResponse(t *testing.T, rec *httptest.ResponseRecorder) boardResponse {
+func decodeBoardResponse(t *testing.T, rec *httptest.ResponseRecorder) game.Board {
 	t.Helper()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -74,7 +74,7 @@ func decodeBoardResponse(t *testing.T, rec *httptest.ResponseRecorder) boardResp
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Fatalf("Content-Type = %q, want %q", ct, "application/json")
 	}
-	var body boardResponse
+	var body game.Board
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}

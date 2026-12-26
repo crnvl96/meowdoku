@@ -1,6 +1,7 @@
-import type { BoardSnapshot, Puzzle } from '../../game/factory'
-import type { RuleName, Violation } from '../../game/ruleset'
-import { evaluateRules, isSolved } from '../../game/ruleset'
+import type { BoardSnapshot } from '../../game/board'
+import type { Puzzle } from '../../game/factory'
+import type { BoardEvaluation, RuleName } from '../../game/ruleset'
+import { evaluateBoard } from '../../game/ruleset'
 
 export type GameStatusKind = 'playing' | 'violation' | 'solved'
 
@@ -21,12 +22,8 @@ const violationMessages: Record<RuleName, string> = {
   touching: 'Cats cannot touch, not even diagonally.',
 }
 
-function createStatus(
-  solved: boolean,
-  violations: ReadonlyArray<Violation>,
-  occupiedCount: number,
-  size: number,
-): GameStatus {
+function createStatus(evaluation: BoardEvaluation, size: number): GameStatus {
+  const { occupiedCount, solved, violations } = evaluation
   if (solved) {
     return {
       kind: 'solved',
@@ -49,18 +46,16 @@ function createStatus(
 }
 
 export function getGameFeedback(board: BoardSnapshot, puzzle: Puzzle): GameFeedback {
-  const violations = evaluateRules(board, puzzle)
-  const solved = isSolved(board, puzzle)
+  const evaluation = evaluateBoard(board, puzzle)
   const invalidCells = new Set<number>()
-  for (const violation of violations) {
-    for (const position of violation.cells) {
-      invalidCells.add(position.row * board.size + position.col)
+  for (const violation of evaluation.violations) {
+    for (const index of violation.cells) {
+      invalidCells.add(index)
     }
   }
-  const occupiedCount = board.cells.filter((cell) => cell.state === 'occupied').length
 
   return {
     invalidCells,
-    status: createStatus(solved, violations, occupiedCount, puzzle.size),
+    status: createStatus(evaluation, puzzle.size),
   }
 }

@@ -16,7 +16,7 @@ export function PlayScreen(): ReactElement {
         invalidCells={feedback.invalidCells}
         onCellDoublePress={doublePressCell}
         onCellPress={pressCell}
-        regions={puzzle.regions}
+        puzzle={puzzle}
       />
       <GameStatus status={feedback.status} />
     </div>

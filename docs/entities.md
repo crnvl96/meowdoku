@@ -48,7 +48,7 @@ Rule evaluation returns violations used for immediate UI feedback and determines
 
 SQLite stores a single current board row:
 
-- `boards` — singleton row (`id = 1`) with `size`, `cells` serialized as JSON, and a `revision` counter
+- `boards` — singleton row (`id = 1`) with `size` and `cells` serialized as JSON
 
 The `Board` is always saved and loaded as a whole snapshot; cells are never persisted as independent rows.
 

@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/crnvl96/meowdoku/api/internal/game"
@@ -21,14 +20,14 @@ func (s *SQLite) seed(ctx context.Context) error {
 		return fmt.Errorf("create starter board: %w", err)
 	}
 
-	cellsJSON, err := json.Marshal(board.Cells)
+	cellsJSON, err := encodeCells(board.Cells)
 	if err != nil {
-		return fmt.Errorf("encode starter cells: %w", err)
+		return fmt.Errorf("encode starter board: %w", err)
 	}
 
 	if err := s.queries.InsertBoardIfMissing(ctx, db.InsertBoardIfMissingParams{
 		Size:  int64(board.Size),
-		Cells: string(cellsJSON),
+		Cells: cellsJSON,
 	}); err != nil {
 		return fmt.Errorf("seed board: %w", err)
 	}

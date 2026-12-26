@@ -27,12 +27,10 @@ type Service struct {
 	store BoardStore
 }
 
-// NewService returns a play service backed by store.
 func NewService(store BoardStore) *Service {
 	return &Service{store: store}
 }
 
-// CurrentBoard returns the saved board.
 func (s *Service) CurrentBoard(ctx context.Context) (game.Board, error) {
 	board, err := s.store.LoadBoard(ctx)
 	if err != nil {

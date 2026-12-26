@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"math"
 )
 
 var (
@@ -23,7 +24,7 @@ type Board struct {
 
 // NewBoard validates size and cells and returns a board that owns a copy of cells.
 func NewBoard(size int, cells []Cell) (Board, error) {
-	if size <= 0 {
+	if size <= 0 || size > math.MaxInt/size {
 		return Board{}, fmt.Errorf("%w: %d", ErrInvalidBoardSize, size)
 	}
 	expected := size * size

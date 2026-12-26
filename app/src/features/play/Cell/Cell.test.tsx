@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Cell } from './Cell'
+import { Cell, REGION_COLOR_COUNT } from './Cell'
 
 const baseProps = {
   index: 0,
@@ -19,7 +22,6 @@ describe('Cell', (): void => {
 
     const cell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })
     expect(cell).toHaveAttribute('data-cell-index', '0')
-    expect(cell).toHaveAttribute('data-state', 'unmarked')
     expect(cell).toHaveAttribute('aria-keyshortcuts', 'Shift+Enter Shift+Space')
     expect(cell).toBeEmptyDOMElement()
   })
@@ -28,7 +30,6 @@ describe('Cell', (): void => {
     render(<Cell {...baseProps} state="occupied" />)
 
     const cell = screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' })
-    expect(cell).toHaveAttribute('data-state', 'occupied')
     expect(cell.firstElementChild).toBeInTheDocument()
     expect(cell).not.toHaveTextContent(/\S/)
   })
@@ -37,7 +38,6 @@ describe('Cell', (): void => {
     render(<Cell {...baseProps} state="excluded" />)
 
     const cell = screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' })
-    expect(cell).toHaveAttribute('data-state', 'excluded')
     expect(cell).toHaveTextContent('X')
   })
 
@@ -57,6 +57,18 @@ describe('Cell', (): void => {
     expect(onDoublePress).toHaveBeenCalledTimes(2)
   })
 
+  it('matches and wraps the configured region color tokens', (): void => {
+    const tokensCss = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8')
+    const tokenIndices = Array.from(tokensCss.matchAll(/--color-region-(\d+):/g), (match) =>
+      Number(match[1]),
+    ).sort((first, second) => first - second)
+    expect(tokenIndices).toEqual(Array.from({ length: REGION_COLOR_COUNT }, (_, index) => index))
+
+    render(<Cell {...baseProps} region={REGION_COLOR_COUNT + 1} />)
+    const cell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })
+    expect(cell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-1)')
+  })
+
   it('applies region colors, boundaries, and marks invalid placements', (): void => {
     render(
       <Cell
@@ -74,7 +86,6 @@ describe('Cell', (): void => {
     })
     expect(cell).toHaveAttribute('data-cell-index', '5')
     expect(cell).toHaveAttribute('data-invalid', 'true')
-    expect(cell).toHaveAttribute('data-region', '3')
     expect(cell).toHaveAttribute('data-region-bottom', 'true')
     expect(cell).toHaveAttribute('data-region-left', 'false')
     expect(cell).toHaveAttribute('data-region-right', 'true')

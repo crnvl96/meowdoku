@@ -4,7 +4,8 @@ import type { CellState } from '../../../game/cell'
 
 import styles from './Cell.module.css'
 
-const REGION_COLOR_COUNT = 12
+// Matches the --color-region-0..11 tokens in styles/tokens.css.
+export const REGION_COLOR_COUNT = 12
 
 const stateAriaLabels: Record<CellState, string> = {
   excluded: 'Excluded cell',
@@ -77,12 +78,10 @@ export function Cell({
       className={styles['cell']}
       data-cell-index={String(index)}
       data-invalid={String(invalid)}
-      data-region={String(region)}
       data-region-bottom={String(regionEdges.bottom)}
       data-region-left={String(regionEdges.left)}
       data-region-right={String(regionEdges.right)}
       data-region-top={String(regionEdges.top)}
-      data-state={state}
       onKeyDown={handleKeyDown}
       style={style}
       type="button"

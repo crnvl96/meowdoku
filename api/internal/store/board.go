@@ -6,7 +6,16 @@ import (
 	"fmt"
 
 	"github.com/crnvl96/meowdoku/api/internal/game"
+	"github.com/crnvl96/meowdoku/api/internal/store/db"
 )
+
+func encodeCells(cells []game.Cell) (string, error) {
+	encoded, err := json.Marshal(cells)
+	if err != nil {
+		return "", fmt.Errorf("encode cells: %w", err)
+	}
+	return string(encoded), nil
+}
 
 // LoadBoard loads the saved board snapshot.
 func (s *SQLite) LoadBoard(ctx context.Context) (game.Board, error) {
@@ -33,12 +42,15 @@ func (s *SQLite) SaveBoard(ctx context.Context, board game.Board) error {
 	if err != nil {
 		return fmt.Errorf("validate board: %w", err)
 	}
-	cellsJSON, err := json.Marshal(validated.Cells)
+	cellsJSON, err := encodeCells(validated.Cells)
 	if err != nil {
-		return fmt.Errorf("encode board cells: %w", err)
+		return err
 	}
 
-	result, err := s.queries.UpdateCurrentBoardCells(ctx, string(cellsJSON))
+	result, err := s.queries.UpdateCurrentBoard(ctx, db.UpdateCurrentBoardParams{
+		Size:  int64(validated.Size),
+		Cells: cellsJSON,
+	})
 	if err != nil {
 		return fmt.Errorf("update board: %w", err)
 	}

@@ -1,79 +1,88 @@
-import type { BoardSnapshot, Puzzle, PuzzlePosition } from './factory'
+import type { BoardPosition, BoardSnapshot } from './board'
+import { cellPosition, isValidBoardSize } from './board'
+import type { Puzzle } from './factory'
 
 export type RuleName = 'row' | 'column' | 'region' | 'touching'
 
 export type Violation = {
   readonly rule: RuleName
-  readonly cells: readonly [PuzzlePosition, PuzzlePosition]
+  readonly cells: readonly [number, number]
+}
+
+export type BoardEvaluation = {
+  readonly occupiedCount: number
+  readonly solved: boolean
+  readonly violations: ReadonlyArray<Violation>
+}
+
+type OccupiedCell = BoardPosition & {
+  readonly index: number
+  readonly region: number
 }
 
 function hasValidBoardPuzzlePair(board: BoardSnapshot, puzzle: Puzzle): boolean {
   const { size } = board
-  if (!Number.isInteger(size) || size <= 0 || size !== puzzle.size) {
+  if (!isValidBoardSize(size) || size !== puzzle.size) {
     return false
   }
   const expectedCells = size * size
   return board.cells.length === expectedCells && puzzle.regions.length === expectedCells
 }
 
-function occupiedPositions(board: BoardSnapshot): Array<PuzzlePosition> {
-  const positions: Array<PuzzlePosition> = []
+function occupiedCells(board: BoardSnapshot, puzzle: Puzzle): Array<OccupiedCell> {
+  const cells: Array<OccupiedCell> = []
   for (const [index, cell] of board.cells.entries()) {
     if (cell.state === 'occupied') {
-      positions.push({
-        col: index % board.size,
-        row: Math.floor(index / board.size),
+      cells.push({
+        ...cellPosition(index, board.size),
+        index,
+        region: puzzle.regions[index] as number,
       })
     }
   }
-  return positions
+  return cells
 }
 
 function appendPairViolations(
   violations: Array<Violation>,
   rule: RuleName,
-  positions: ReadonlyArray<PuzzlePosition>,
-  matches: (first: PuzzlePosition, second: PuzzlePosition) => boolean,
+  cells: ReadonlyArray<OccupiedCell>,
+  matches: (first: OccupiedCell, second: OccupiedCell) => boolean,
 ): void {
-  for (const [index, first] of positions.entries()) {
-    for (const second of positions.slice(index + 1)) {
+  for (const [index, first] of cells.entries()) {
+    for (const second of cells.slice(index + 1)) {
       if (matches(first, second)) {
-        violations.push({ cells: [first, second], rule })
+        violations.push({ cells: [first.index, second.index], rule })
       }
     }
   }
 }
 
-export function evaluateRules(board: BoardSnapshot, puzzle: Puzzle): Array<Violation> {
+export function evaluateBoard(board: BoardSnapshot, puzzle: Puzzle): BoardEvaluation {
   if (!hasValidBoardPuzzlePair(board, puzzle)) {
-    return []
+    return { occupiedCount: 0, solved: false, violations: [] }
   }
-  const positions = occupiedPositions(board)
+  const cells = occupiedCells(board, puzzle)
   const violations: Array<Violation> = []
 
-  appendPairViolations(violations, 'row', positions, (first, second) => first.row === second.row)
-  appendPairViolations(violations, 'column', positions, (first, second) => first.col === second.col)
-  appendPairViolations(violations, 'region', positions, (first, second) => {
-    const firstRegion = puzzle.regions[first.row * board.size + first.col]
-    const secondRegion = puzzle.regions[second.row * board.size + second.col]
-    return firstRegion === secondRegion
-  })
+  appendPairViolations(violations, 'row', cells, (first, second) => first.row === second.row)
+  appendPairViolations(violations, 'column', cells, (first, second) => first.col === second.col)
+  appendPairViolations(
+    violations,
+    'region',
+    cells,
+    (first, second) => first.region === second.region,
+  )
   appendPairViolations(
     violations,
     'touching',
-    positions,
+    cells,
     (first, second) =>
       Math.abs(first.row - second.row) <= 1 && Math.abs(first.col - second.col) <= 1,
   )
-  return violations
-}
-
-export function isSolved(board: BoardSnapshot, puzzle: Puzzle): boolean {
-  if (!hasValidBoardPuzzlePair(board, puzzle)) {
-    return false
+  return {
+    occupiedCount: cells.length,
+    solved: cells.length === puzzle.size && violations.length === 0,
+    violations,
   }
-  if (occupiedPositions(board).length !== puzzle.size) {
-    return false
-  }
-  return evaluateRules(board, puzzle).length === 0
 }

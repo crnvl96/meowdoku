@@ -119,9 +119,9 @@ api/                 Go REST API + board persistence + SQLite store
   internal/store/db/ Generated sqlc code (do not edit by hand)
   internal/httpapi/  HTTP transport for /healthz and /api/board
 app/                 React + TypeScript + Vite PWA frontend
-  src/api/           Typed API client and board validation
-  src/game/          Frontend cell model, puzzle factory, rules
-  src/features/play/ Gameplay feature container, session hook, local board cache, components
+  src/api/           Typed API client for board load/save
+  src/game/          Frontend cell model, board snapshot schema/geometry, puzzle factory, rules
+  src/features/play/ Gameplay feature container, session hook, local board cache, components, board gesture hook
   pwa/               Service worker template (build injects precache manifest)
   public/            Manifest, icons, and iOS splash screens
   e2e/               agent-browser + Testcontainers E2E harness

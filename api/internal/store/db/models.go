@@ -5,8 +5,7 @@
 package db
 
 type Board struct {
-	ID       int64
-	Size     int64
-	Cells    string
-	Revision int64
+	ID    int64
+	Size  int64
+	Cells string
 }

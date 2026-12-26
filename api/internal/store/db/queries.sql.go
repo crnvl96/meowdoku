@@ -29,8 +29,8 @@ func (q *Queries) GetCurrentBoard(ctx context.Context) (GetCurrentBoardRow, erro
 }
 
 const insertBoardIfMissing = `-- name: InsertBoardIfMissing :exec
-INSERT OR IGNORE INTO boards (id, size, cells, revision)
-VALUES (1, ?, ?, 0)
+INSERT OR IGNORE INTO boards (id, size, cells)
+VALUES (1, ?, ?)
 `
 
 type InsertBoardIfMissingParams struct {
@@ -43,12 +43,17 @@ func (q *Queries) InsertBoardIfMissing(ctx context.Context, arg InsertBoardIfMis
 	return err
 }
 
-const updateCurrentBoardCells = `-- name: UpdateCurrentBoardCells :execresult
+const updateCurrentBoard = `-- name: UpdateCurrentBoard :execresult
 UPDATE boards
-SET cells = ?, revision = revision + 1
+SET size = ?, cells = ?
 WHERE id = 1
 `
 
-func (q *Queries) UpdateCurrentBoardCells(ctx context.Context, cells string) (sql.Result, error) {
-	return q.db.ExecContext(ctx, updateCurrentBoardCells, cells)
+type UpdateCurrentBoardParams struct {
+	Size  int64
+	Cells string
+}
+
+func (q *Queries) UpdateCurrentBoard(ctx context.Context, arg UpdateCurrentBoardParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, updateCurrentBoard, arg.Size, arg.Cells)
 }

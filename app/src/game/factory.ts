@@ -1,27 +1,16 @@
-import type { Cell } from './cell'
+import type { BoardSnapshot } from './board'
+import { isValidBoardSize } from './board'
 import { createCell } from './cell'
 
 export const BOARD_SIZE = 4
-
-export type PuzzlePosition = {
-  readonly row: number
-  readonly col: number
-}
 
 export type Puzzle = {
   readonly size: number
   readonly regions: ReadonlyArray<number>
 }
 
-export type BoardCell = Cell
-
-export type BoardSnapshot = {
-  readonly size: number
-  readonly cells: ReadonlyArray<BoardCell>
-}
-
 function assertValidSize(size: number): void {
-  if (!Number.isInteger(size) || size <= 0) {
+  if (!isValidBoardSize(size)) {
     throw new Error(`Invalid board size: ${String(size)}`)
   }
 }
@@ -39,7 +28,7 @@ function pickRegionHeight(size: number): number {
 function createRegions(size: number): Array<number> {
   const regionHeight = pickRegionHeight(size)
   const regionWidth = size / regionHeight
-  const regionColumns = size / regionWidth
+  const regionColumns = regionHeight
   const regions: Array<number> = []
 
   for (let row = 0; row < size; row += 1) {

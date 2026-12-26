@@ -2,11 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BoardCell, BoardSnapshot } from './api/board'
 import { loadBoard, saveBoard } from './api/board'
 import App from './App'
 import { readStoredBoard, storeBoard } from './features/play/boardStorage'
-import type { CellState } from './game/cell'
+import type { BoardSnapshot } from './game/board'
+import type { Cell, CellState } from './game/cell'
 
 vi.mock('./api/board', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/board')>()
@@ -20,7 +20,7 @@ vi.mock('./api/board', async (importOriginal) => {
 const loadBoardMock = vi.mocked(loadBoard)
 const saveBoardMock = vi.mocked(saveBoard)
 
-const unmarkedCells: ReadonlyArray<BoardCell> = Array.from({ length: 16 }, () => ({
+const unmarkedCells: ReadonlyArray<Cell> = Array.from({ length: 16 }, () => ({
   state: 'unmarked',
 }))
 
@@ -65,7 +65,7 @@ beforeEach((): void => {
   loadBoardMock.mockReset()
   saveBoardMock.mockReset()
   loadBoardMock.mockResolvedValue(unmarkedSnapshot)
-  saveBoardMock.mockResolvedValue(unmarkedSnapshot)
+  saveBoardMock.mockResolvedValue(undefined)
 })
 
 afterEach((): void => {
@@ -145,11 +145,12 @@ describe('App', (): void => {
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('occupied'))
 
+    const savesBeforeCatClick = saveBoardMock.mock.calls.length
     await user.click(screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }))
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
     ).toBeInTheDocument()
-    expect(saveBoardMock).toHaveBeenCalledTimes(3)
+    expect(saveBoardMock).toHaveBeenCalledTimes(savesBeforeCatClick)
 
     await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }))
     expect(
@@ -312,17 +313,30 @@ describe('App', (): void => {
     const firstCell = screen.getByRole('button', {
       name: 'Row 1, column 1: unmarked cell',
     })
-    expect(firstCell).toHaveAttribute('data-region', '0')
     expect(firstCell).toHaveAttribute('data-invalid', 'false')
     expect(firstCell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-0)')
 
     const regionOneCell = screen.getByRole('button', {
       name: 'Row 1, column 3: unmarked cell',
     })
-    expect(regionOneCell).toHaveAttribute('data-region', '1')
     expect(regionOneCell.style.getPropertyValue('--cell-region-color')).toBe(
       'var(--color-region-1)',
     )
+  })
+
+  it('derives the local puzzle regions from the loaded board size', async (): Promise<void> => {
+    loadBoardMock.mockResolvedValue({
+      cells: Array.from({ length: 9 }, () => ({ state: 'unmarked' })),
+      size: 3,
+    })
+
+    render(<App />)
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button')).toHaveLength(9)
+    })
+    const thirdCell = screen.getByRole('button', { name: 'Row 1, column 3: unmarked cell' })
+    expect(thirdCell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-0)')
   })
 
   it('shows violation feedback for cats that break a rule', async (): Promise<void> => {
@@ -451,7 +465,7 @@ describe('App', (): void => {
   it('syncs a pending offline board without loading the stale server board', async (): Promise<void> => {
     const pending = snapshotWithFirstCell('excluded')
     storeBoard(pending, true)
-    saveBoardMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(unmarkedSnapshot)
+    saveBoardMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
 
     render(<App />)
 
@@ -482,7 +496,7 @@ describe('App', (): void => {
     saveBoardMock
       .mockRejectedValueOnce(new Error('offline'))
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue(unmarkedSnapshot)
+      .mockResolvedValue(undefined)
     const visibilityState = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
 
     render(<App />)
@@ -510,11 +524,11 @@ describe('App', (): void => {
 
   it('queues newer edits while a save is in flight', async (): Promise<void> => {
     const user = userEvent.setup()
-    let resolveSave: ((board: BoardSnapshot) => void) | undefined
-    const firstSave = new Promise<BoardSnapshot>((resolve) => {
+    let resolveSave: (() => void) | undefined
+    const firstSave = new Promise<void>((resolve) => {
       resolveSave = resolve
     })
-    saveBoardMock.mockReturnValueOnce(firstSave).mockResolvedValue(unmarkedSnapshot)
+    saveBoardMock.mockReturnValueOnce(firstSave).mockResolvedValue(undefined)
 
     render(<App />)
     await waitFor(() => {
@@ -531,7 +545,7 @@ describe('App', (): void => {
     expect(readStoredBoard()).toEqual({ board: snapshotWithFirstCell('unmarked'), pending: true })
 
     await act(async (): Promise<void> => {
-      resolveSave?.(unmarkedSnapshot)
+      resolveSave?.()
       await firstSave
     })
 
@@ -558,6 +572,7 @@ describe('App', (): void => {
     await act(async (): Promise<void> => {
       await pendingLoad
     })
+    expect(readStoredBoard()).toBeNull()
   })
 
   it('does not overwrite a user click with a late load response', async (): Promise<void> => {

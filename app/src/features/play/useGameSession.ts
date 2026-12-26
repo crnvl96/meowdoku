@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { BoardSnapshot } from '../../api/board'
 import { loadBoard, saveBoard } from '../../api/board'
-import type { CellState } from '../../game/cell'
+import type { BoardSnapshot } from '../../game/board'
+import type { Cell, CellState } from '../../game/cell'
 import { toggleCat, toggleMark } from '../../game/cell'
 import type { Puzzle } from '../../game/factory'
 import { BOARD_SIZE, createBoard, createPuzzle } from '../../game/factory'
@@ -53,13 +53,13 @@ function flushSaveQueue(
 }
 
 export function useGameSession(): GameSession {
-  const [puzzle] = useState(() => createPuzzle(BOARD_SIZE))
   const [storedBoard] = useState(readStoredBoard)
   const [board, setBoard] = useState<BoardSnapshot>(
-    () => storedBoard?.board ?? createBoard(puzzle.size),
+    () => storedBoard?.board ?? createBoard(BOARD_SIZE),
   )
+  const puzzle = useMemo(() => createPuzzle(board.size), [board.size])
   const boardRef = useRef(board)
-  const hasLocalChanges = useRef(storedBoard?.pending ?? false)
+  const hasEditedBoard = useRef(storedBoard?.pending ?? false)
   const pendingBoard = useRef<BoardSnapshot | undefined>(
     storedBoard?.pending === true ? storedBoard.board : undefined,
   )
@@ -69,20 +69,19 @@ export function useGameSession(): GameSession {
   }, [])
 
   useEffect(() => {
-    if (hasLocalChanges.current) {
+    if (hasEditedBoard.current) {
       flush()
       return
     }
     let active = true
     void loadBoard()
       .then((loaded) => {
-        if (!active || hasLocalChanges.current) {
+        if (!active || hasEditedBoard.current) {
           return
         }
-        const snapshot: BoardSnapshot = { cells: loaded.cells, size: loaded.size }
-        boardRef.current = snapshot
-        setBoard(snapshot)
-        storeBoard(snapshot, false)
+        boardRef.current = loaded
+        setBoard(loaded)
+        storeBoard(loaded, false)
       })
       .catch(() => {
         // Keep the local board playable if the server cannot be reached.
@@ -93,18 +92,15 @@ export function useGameSession(): GameSession {
   }, [flush])
 
   useEffect(() => {
-    const retry = (): void => {
-      flush()
-    }
     const handleVisibilityChange = (): void => {
       if (document.visibilityState === 'visible') {
         flush()
       }
     }
-    window.addEventListener('online', retry)
+    window.addEventListener('online', flush)
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      window.removeEventListener('online', retry)
+      window.removeEventListener('online', flush)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [flush])
@@ -117,26 +113,18 @@ export function useGameSession(): GameSession {
     [flush],
   )
 
-  const updateCells = useCallback(
-    (indices: ReadonlyArray<number>, transition: (state: CellState) => CellState): void => {
+  const updateCell = useCallback(
+    (index: number, transition: (state: CellState) => CellState): void => {
       const currentBoard = boardRef.current
-      const targetIndices = new Set(indices)
-      let changed = false
-      const cells = currentBoard.cells.map((currentCell, cellIndex) => {
-        if (!targetIndices.has(cellIndex)) {
-          return currentCell
-        }
-        const nextState = transition(currentCell.state)
-        if (nextState === currentCell.state) {
-          return currentCell
-        }
-        changed = true
-        return { state: nextState }
-      })
-      if (!changed) {
+      const currentCell = currentBoard.cells[index] as Cell
+      const nextState = transition(currentCell.state)
+      if (nextState === currentCell.state) {
         return
       }
-      hasLocalChanges.current = true
+      hasEditedBoard.current = true
+      const cells = currentBoard.cells.map((cell, cellIndex) =>
+        cellIndex === index ? { state: nextState } : cell,
+      )
       const nextBoard: BoardSnapshot = { cells, size: currentBoard.size }
       storeBoard(nextBoard, true)
       boardRef.current = nextBoard
@@ -148,16 +136,16 @@ export function useGameSession(): GameSession {
 
   const pressCell = useCallback(
     (index: number): void => {
-      updateCells([index], toggleMark)
+      updateCell(index, toggleMark)
     },
-    [updateCells],
+    [updateCell],
   )
 
   const doublePressCell = useCallback(
     (index: number): void => {
-      updateCells([index], toggleCat)
+      updateCell(index, toggleCat)
     },
-    [updateCells],
+    [updateCell],
   )
 
   return {

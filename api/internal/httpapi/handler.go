@@ -23,21 +23,10 @@ type api struct {
 	service BoardService
 }
 
-type boardResponse struct {
-	Size  int         `json:"size"`
-	Cells []game.Cell `json:"cells"`
-}
-
-type putBoardRequest struct {
-	Size  int         `json:"size"`
-	Cells []game.Cell `json:"cells"`
-}
-
 type errorResponse struct {
 	Error string `json:"error"`
 }
 
-// NewHandler returns the HTTP handler for the API.
 func NewHandler(service BoardService) http.Handler {
 	server := &api{service: service}
 	mux := http.NewServeMux()
@@ -57,7 +46,7 @@ func (a *api) handleGetBoard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to load board")
 		return
 	}
-	writeJSON(w, http.StatusOK, newBoardResponse(board))
+	writeJSON(w, http.StatusOK, board)
 }
 
 func (a *api) handlePutBoard(w http.ResponseWriter, r *http.Request) {
@@ -65,7 +54,7 @@ func (a *api) handlePutBoard(w http.ResponseWriter, r *http.Request) {
 
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-	var request putBoardRequest
+	var request game.Board
 	if err := decoder.Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -87,14 +76,7 @@ func (a *api) handlePutBoard(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, newBoardResponse(board))
-}
-
-func newBoardResponse(board game.Board) boardResponse {
-	return boardResponse{
-		Size:  board.Size,
-		Cells: board.Cells,
-	}
+	writeJSON(w, http.StatusOK, board)
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { BoardSnapshot } from '../../../game/factory'
+import type { BoardSnapshot } from '../../../game/board'
 import { Board } from './Board'
 
 const board: BoardSnapshot = {
@@ -12,6 +12,11 @@ const board: BoardSnapshot = {
     { state: 'excluded' },
     { state: 'unmarked' },
   ],
+  size: 2,
+}
+
+const puzzle = {
+  regions: [0, 0, 1, 1],
   size: 2,
 }
 
@@ -47,7 +52,7 @@ function renderBoard(): RenderBoardResult {
       invalidCells={new Set([1])}
       onCellDoublePress={onCellDoublePress}
       onCellPress={onCellPress}
-      regions={[0, 0, 1, 1]}
+      puzzle={puzzle}
     />,
   )
   return { onCellDoublePress, onCellPress }
@@ -64,14 +69,13 @@ describe('Board', (): void => {
     const { onCellDoublePress, onCellPress } = renderBoard()
 
     const group = screen.getByRole('group', { name: 'Meowdoku board' })
-    expect(group.style.gridTemplateColumns).toBe('repeat(2, minmax(0px, 1fr))')
+    expect(group.style.gridTemplateColumns).toMatch(/^repeat\(2, minmax\(0(?:px)?, 1fr\)\)$/)
     expect(screen.getAllByRole('button')).toHaveLength(4)
 
     const occupiedCell = screen.getByRole('button', {
       name: 'Row 1, column 2: cell with a cat, breaks a rule',
     })
     expect(occupiedCell).toHaveAttribute('data-invalid', 'true')
-    expect(occupiedCell).toHaveAttribute('data-region', '0')
     expect(occupiedCell).toHaveAttribute('data-region-top', 'true')
     expect(occupiedCell).toHaveAttribute('data-region-right', 'true')
     expect(occupiedCell).toHaveAttribute('data-region-bottom', 'true')
@@ -85,7 +89,6 @@ describe('Board', (): void => {
     expect(topLeftCell).toHaveAttribute('data-region-bottom', 'true')
 
     const excludedCell = screen.getByRole('button', { name: 'Row 2, column 1: excluded cell' })
-    expect(excludedCell).toHaveAttribute('data-region', '1')
     expect(excludedCell).toHaveAttribute('data-region-top', 'true')
     expect(excludedCell).toHaveAttribute('data-region-left', 'true')
     expect(excludedCell).toHaveAttribute('data-region-right', 'false')
@@ -215,7 +218,7 @@ describe('Board', (): void => {
     expect(onCellDoublePress).toHaveBeenCalledTimes(2)
   })
 
-  it('suppresses compatibility mouse clicks on touched cells but not on other cells', (): void => {
+  it('suppresses detail-0 and double-click activation on touched cells but not on other cells', (): void => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
     const { onCellDoublePress, onCellPress } = renderBoard()
     const cells = getCells()

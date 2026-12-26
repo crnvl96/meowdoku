@@ -3,11 +3,11 @@ SELECT size, cells
 FROM boards
 WHERE id = 1;
 
--- name: UpdateCurrentBoardCells :execresult
+-- name: UpdateCurrentBoard :execresult
 UPDATE boards
-SET cells = ?, revision = revision + 1
+SET size = ?, cells = ?
 WHERE id = 1;
 
 -- name: InsertBoardIfMissing :exec
-INSERT OR IGNORE INTO boards (id, size, cells, revision)
-VALUES (1, ?, ?, 0);
+INSERT OR IGNORE INTO boards (id, size, cells)
+VALUES (1, ?, ?);

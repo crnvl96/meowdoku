@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BoardSnapshot } from '../../game/factory'
+import type { BoardSnapshot } from '../../game/board'
 import { createBoard, createPuzzle } from '../../game/factory'
 import { getGameFeedback } from './gameFeedback'
 

@@ -16,9 +16,9 @@ flowchart LR
 
 The app is responsible for the game experience:
 
-- **Owns puzzle and board setup.** `createPuzzle(4)` builds the local 4×4 region map and `createBoard(4)` creates the initial unmarked board.
-- **Runs the play session.** Tap or click a cell to toggle between `clear` and `X`; double-tap or double-click places or removes a cat. Touch double-taps are recognized directly from pointer events for iOS Safari, and keyboard controls are available as well.
-- **Evaluates rules locally.** `evaluateRules` and `isSolved` run on every board state and drive violation highlighting, status messages, and the solved state immediately.
+- **Owns puzzle and board setup.** `createBoard(4)` creates the initial unmarked board, and the local puzzle regions are generated from the current board size with `createPuzzle(board.size)`.
+- **Runs the play session.** Tap or click a cell to toggle between `clear` and `X`; press and slide across cells to toggle each newly crossed cell between clear and X without touching cats; double-tap or double-click places or removes a cat. Touch double-taps and slides are recognized directly from pointer events for iOS Safari, and keyboard controls are available as well.
+- **Evaluates rules locally.** `evaluateBoard` runs once per board state and drives violation highlighting, status messages, progress, and the solved state immediately.
 - **Renders feedback.** `Board`, `Cell`, and `GameStatus` display regions, marks, violations, progress, and the solved state.
 - **Restores locally and syncs through the API.** The latest snapshot is cached in `localStorage` with a pending-sync flag. On launch, the app restores that snapshot; if an edit is still pending, it retries saving instead of overwriting with an older server snapshot. Otherwise it requests the saved board with `GET /api/board`. Each cell change updates local state and the local cache immediately and sends the full board snapshot with `PUT /api/board`. Failed saves stay pending and retry when the app becomes visible, reconnects online, or receives another edit.
 - **Ships a PWA shell.** `manifest.webmanifest`, Apple touch icons, and portable iOS splash screens make the app installable from Safari. A service worker precaches the built app shell (HTML, JS, CSS, icons, manifest, splash images) so the app launches offline; `/api/` requests are never cached by the service worker.
@@ -30,7 +30,7 @@ The server owns durable state and structural validation:
 - **HTTP transport (`internal/httpapi`).** Serves `GET /healthz`, `GET /api/board`, and `PUT /api/board`; decodes requests, maps known errors to `400`/`500`, and writes JSON responses.
 - **Board use cases (`internal/play`).** Loads the current board, validates a submitted board's structure and that its size matches the current board size, and persists it.
 - **Domain (`internal/game`).** Defines `Cell` states and `Board` structural validation. The server does not evaluate game rules or compute `solved`.
-- **Persistence (`internal/store`).** Seeds the 4×4 unmarked board in SQLite on startup, then loads and updates the singleton board row. Queries are generated with `sqlc`.
+- **Persistence (`internal/store`).** Seeds the 4×4 unmarked board in SQLite on startup, then loads and updates the singleton board row, persisting its size and cells together. Queries are generated with `sqlc`.
 
 ## Current data flow
 
