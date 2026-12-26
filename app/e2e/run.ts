@@ -36,14 +36,17 @@ type EvalResult = {
 }
 
 type RuleFeedbackResult = {
+  readonly dotCount: string
+  readonly filledDots: string
   readonly firstInvalid: string
   readonly normalBorderColor: string
+  readonly progressKind: string
+  readonly progressMax: string
+  readonly progressValue: string
   readonly secondAnimation: string
   readonly secondBorderColor: string
   readonly secondInvalid: string
   readonly secondShadow: string
-  readonly statusKind: string
-  readonly statusText: string
 }
 
 type CellCenter = {
@@ -533,12 +536,12 @@ async function waitForControlledServiceWorker(): Promise<void> {
 
 function getRuleFeedback(): RuleFeedbackResult {
   const script = `(() => {
-    const status = document.querySelector('[role="status"]')
+    const progress = document.querySelector('[role="progressbar"]')
     const first = document.querySelector('button[data-cell-index="1"]')
     const second = document.querySelector('button[data-cell-index="2"]')
     const normal = document.querySelector('button[data-cell-index="3"]')
     if (
-      !(status instanceof HTMLElement) ||
+      !(progress instanceof HTMLElement) ||
       !(first instanceof HTMLElement) ||
       !(second instanceof HTMLElement) ||
       !(normal instanceof HTMLElement)
@@ -548,24 +551,37 @@ function getRuleFeedback(): RuleFeedbackResult {
     const secondStyle = getComputedStyle(second)
     const normalStyle = getComputedStyle(normal)
     return {
+      dotCount: String(progress.querySelectorAll('[data-region]').length),
+      filledDots: String(progress.querySelectorAll('[data-filled="true"]').length),
       firstInvalid: first.dataset.invalid ?? '',
       normalBorderColor: normalStyle.borderTopColor,
+      progressKind: progress.dataset.status ?? '',
+      progressMax: progress.getAttribute('aria-valuemax') ?? '',
+      progressValue: progress.getAttribute('aria-valuenow') ?? '',
       secondAnimation: secondStyle.animationName,
       secondBorderColor: secondStyle.borderTopColor,
       secondInvalid: second.dataset.invalid ?? '',
       secondShadow: secondStyle.boxShadow,
-      statusKind: status.dataset.status ?? '',
-      statusText: (status.textContent ?? '').trim(),
     }
   })()`
   const { result } = agentBrowser('rule feedback styles', ['eval', script], isEvalResult)
   if (
     typeof result !== 'object' ||
     result === null ||
+    !('dotCount' in result) ||
+    typeof result.dotCount !== 'string' ||
+    !('filledDots' in result) ||
+    typeof result.filledDots !== 'string' ||
     !('firstInvalid' in result) ||
     typeof result.firstInvalid !== 'string' ||
     !('normalBorderColor' in result) ||
     typeof result.normalBorderColor !== 'string' ||
+    !('progressKind' in result) ||
+    typeof result.progressKind !== 'string' ||
+    !('progressMax' in result) ||
+    typeof result.progressMax !== 'string' ||
+    !('progressValue' in result) ||
+    typeof result.progressValue !== 'string' ||
     !('secondAnimation' in result) ||
     typeof result.secondAnimation !== 'string' ||
     !('secondBorderColor' in result) ||
@@ -573,23 +589,22 @@ function getRuleFeedback(): RuleFeedbackResult {
     !('secondInvalid' in result) ||
     typeof result.secondInvalid !== 'string' ||
     !('secondShadow' in result) ||
-    typeof result.secondShadow !== 'string' ||
-    !('statusKind' in result) ||
-    typeof result.statusKind !== 'string' ||
-    !('statusText' in result) ||
-    typeof result.statusText !== 'string'
+    typeof result.secondShadow !== 'string'
   ) {
     throw new Error(`Unexpected rule feedback result: ${JSON.stringify(result)}`)
   }
   return {
+    dotCount: result.dotCount,
+    filledDots: result.filledDots,
     firstInvalid: result.firstInvalid,
     normalBorderColor: result.normalBorderColor,
+    progressKind: result.progressKind,
+    progressMax: result.progressMax,
+    progressValue: result.progressValue,
     secondAnimation: result.secondAnimation,
     secondBorderColor: result.secondBorderColor,
     secondInvalid: result.secondInvalid,
     secondShadow: result.secondShadow,
-    statusKind: result.statusKind,
-    statusText: result.statusText,
   }
 }
 
@@ -897,11 +912,17 @@ try {
     if (regionColors.size !== 9) {
       throw new Error('regions repeat colors: ' + String(regionColors.size))
     }
+    const progressDots = Array.from(
+      document.querySelectorAll('[role="progressbar"] [data-region]'),
+    )
+    if (progressDots.length !== 9) {
+      throw new Error('progress bar does not render 9 dots: ' + String(progressDots.length))
+    }
     return { ok: true }
   })()`
   agentBrowser('theme and board layout', ['eval', themeScript], isEvalResult)
   console.log(
-    '✓ 9x9 board renders with unique region colors on a white padded surface over a nude background',
+    '✓ 9x9 board renders with unique region colors, a 9-dot progress bar, a white padded surface, and a nude background',
   )
 
   agentBrowser(
@@ -976,8 +997,13 @@ try {
   const ruleFeedback = getRuleFeedback()
   expectEqual(ruleFeedback.firstInvalid, 'true', 'first rule-breaking cell')
   expectEqual(ruleFeedback.secondInvalid, 'true', 'second rule-breaking cell')
-  expectEqual(ruleFeedback.statusKind, 'playing', 'status while rule broken')
-  expectEqual(ruleFeedback.statusText, '2 of 9 cats placed.', 'progress while rule broken')
+  expectEqual(ruleFeedback.progressKind, 'playing', 'status while rule broken')
+  expectEqual(ruleFeedback.progressMax, '9', 'progress max while rule broken')
+  expectEqual(ruleFeedback.dotCount, '9', 'progress dots while rule broken')
+  expectEqual(ruleFeedback.filledDots, ruleFeedback.progressValue, 'filled dots match progress')
+  if (ruleFeedback.progressValue === '0' || ruleFeedback.progressValue === '') {
+    throw new Error('progress should reflect placed cats')
+  }
   if (ruleFeedback.secondBorderColor === ruleFeedback.normalBorderColor) {
     throw new Error('rule-breaking cell border is not red')
   }
@@ -1027,7 +1053,10 @@ try {
   )
   expectEqual(correctedFeedback.secondAnimation, 'none', 'cleared animation')
   expectEqual(correctedFeedback.secondShadow, 'none', 'cleared shadow')
-  expectEqual(correctedFeedback.statusText, '1 of 9 cats placed.', 'progress after correction')
+  expectEqual(correctedFeedback.progressMax, '9', 'progress max after correction')
+  expectEqual(correctedFeedback.dotCount, '9', 'progress dots after correction')
+  expectEqual(correctedFeedback.progressValue, '1', 'progress after correction')
+  expectEqual(correctedFeedback.filledDots, '1', 'filled dots after correction')
   doubleClickCell('Row 1, column 2')
   waitForCell('Row 1, column 2: unmarked cell')
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'rule break cleanup save')

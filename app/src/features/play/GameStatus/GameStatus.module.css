@@ -10,14 +10,63 @@
   text-wrap: pretty;
 }
 
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.dot {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 0.1875rem solid var(--dot-color);
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.dot[data-filled='true'] {
+  background: var(--dot-color);
+}
+
 .status[data-status='solved'] {
   border-left-color: var(--color-success);
   background: color-mix(in srgb, var(--color-success) 22%, var(--color-surface));
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .dot {
+    transition:
+      background-color 160ms ease-out,
+      scale 160ms ease-out;
+  }
+
+  .dot[data-filled='true'] {
+    scale: 1.08;
+  }
+}
+
 @media (max-height: 34rem) {
+  .progress,
   .status {
     padding: 0.5rem 0.75rem;
+  }
+
+  .status {
     font-size: 0.875rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .dot {
+    border-color: CanvasText;
+  }
+
+  .dot[data-filled='true'] {
+    background: CanvasText;
   }
 }

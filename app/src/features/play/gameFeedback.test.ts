@@ -26,13 +26,15 @@ describe('getGameFeedback', (): void => {
     expect(GAME_STATUS_KINDS).toEqual(['playing', 'solved'])
   })
 
-  it('reports progress on an empty or partial board', (): void => {
+  it('reports filled regions on an empty or partial board', (): void => {
     const empty = getGameFeedback(createBoard(size), puzzle)
     expect([...empty.invalidCells]).toEqual([])
-    expect(empty.status).toEqual({ kind: 'playing', message: '0 of 4 cats placed.' })
+    expect([...empty.filledRegions]).toEqual([])
+    expect(empty.status).toEqual({ kind: 'playing' })
 
     const partial = getGameFeedback(boardWithCats([[0, 1]]), puzzle)
-    expect(partial.status).toEqual({ kind: 'playing', message: '1 of 4 cats placed.' })
+    expect([...partial.filledRegions]).toEqual([0])
+    expect(partial.status).toEqual({ kind: 'playing' })
   })
 
   it.each([
@@ -41,6 +43,7 @@ describe('getGameFeedback', (): void => {
         [0, 1],
         [0, 3],
       ]),
+      filled: [0, 1],
       invalid: [1, 3],
     },
     {
@@ -48,6 +51,7 @@ describe('getGameFeedback', (): void => {
         [0, 1],
         [2, 1],
       ]),
+      filled: [0, 2],
       invalid: [1, 9],
     },
     {
@@ -55,26 +59,29 @@ describe('getGameFeedback', (): void => {
         [0, 0],
         [2, 2],
       ]),
-      invalid: [0, 10],
       customPuzzle: {
         ...puzzle,
         regions: [0, 1, 1, 1, 1, 2, 2, 2, 1, 2, 0, 2, 3, 3, 3, 3],
       },
+      filled: [0],
+      invalid: [0, 10],
     },
     {
       board: boardWithCats([
         [1, 1],
         [2, 2],
       ]),
+      filled: [0, 3],
       invalid: [5, 10],
     },
   ])(
-    'marks offending cats while keeping the playing status',
-    ({ board, customPuzzle, invalid }): void => {
+    'marks offending cats and filled regions while keeping the playing status',
+    ({ board, customPuzzle, filled, invalid }): void => {
       const feedback = getGameFeedback(board, customPuzzle ?? puzzle)
 
+      expect([...feedback.filledRegions]).toEqual(filled)
       expect([...feedback.invalidCells]).toEqual(invalid)
-      expect(feedback.status).toEqual({ kind: 'playing', message: '2 of 4 cats placed.' })
+      expect(feedback.status).toEqual({ kind: 'playing' })
     },
   )
 
@@ -87,11 +94,22 @@ describe('getGameFeedback', (): void => {
       puzzle,
     )
 
+    expect([...feedback.filledRegions]).toEqual([0])
     expect([...feedback.invalidCells]).toEqual([0, 1])
-    expect(feedback.status).toEqual({
-      kind: 'playing',
-      message: '2 of 4 cats placed.',
-    })
+    expect(feedback.status).toEqual({ kind: 'playing' })
+  })
+
+  it('ignores occupied cells when the board and puzzle do not match', (): void => {
+    const feedback = getGameFeedback(
+      {
+        cells: [{ state: 'occupied' }],
+        size: 1,
+      },
+      puzzle,
+    )
+
+    expect([...feedback.filledRegions]).toEqual([])
+    expect(feedback.status).toEqual({ kind: 'playing' })
   })
 
   it('recognizes a solved board', (): void => {
@@ -105,6 +123,7 @@ describe('getGameFeedback', (): void => {
       puzzle,
     )
 
+    expect([...feedback.filledRegions]).toEqual([0, 1, 2, 3])
     expect([...feedback.invalidCells]).toEqual([])
     expect(feedback.status).toEqual({
       kind: 'solved',

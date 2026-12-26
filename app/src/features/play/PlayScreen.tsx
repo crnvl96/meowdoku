@@ -21,7 +21,11 @@ export function PlayScreen(): ReactElement {
         onPressStart={beginPress}
         puzzle={puzzle}
       />
-      <GameStatus status={feedback.status} />
+      <GameStatus
+        filledRegions={feedback.filledRegions}
+        size={puzzle.size}
+        status={feedback.status}
+      />
     </div>
   )
 }

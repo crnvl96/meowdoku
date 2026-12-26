@@ -62,6 +62,28 @@ function getCells(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
   ]
 }
 
+function getProgressbar(): HTMLElement {
+  return screen.getByRole('progressbar', { name: 'Cats placed by region' })
+}
+
+function filledRegionsFor(
+  positions: ReadonlyArray<readonly [row: number, col: number]>,
+): Array<number> {
+  return [
+    ...new Set(positions.map(([row, col]) => testPuzzle.regions[row * boardSize + col] as number)),
+  ]
+}
+
+function expectFilledRegions(regions: ReadonlyArray<number>): void {
+  const expected = [...regions].sort((first, second) => first - second)
+  const filledDots = Array.from(
+    getProgressbar().querySelectorAll<HTMLElement>('[data-filled="true"]'),
+    (dot) => Number(dot.dataset['region']),
+  ).sort((first, second) => first - second)
+  expect(filledDots).toEqual(expected)
+  expect(getProgressbar()).toHaveAttribute('aria-valuenow', String(expected.length))
+}
+
 function snapshotWithCats(
   positions: ReadonlyArray<readonly [row: number, col: number]>,
 ): BoardSnapshot {
@@ -135,6 +157,8 @@ describe('App', (): void => {
         .map((cell) => cell.style.getPropertyValue('--cell-region-color')),
     )
     expect(regionColors.size).toBe(boardSize)
+    expect(getProgressbar().querySelectorAll('[data-region]')).toHaveLength(boardSize)
+    expectFilledRegions([])
     await waitFor(() => {
       expect(loadBoardMock).toHaveBeenCalledTimes(1)
     })
@@ -187,6 +211,7 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('occupied'))
+    expectFilledRegions(filledRegionsFor([[0, 0]]))
 
     const savesBeforeCatClick = saveBoardMock.mock.calls.length
     await user.click(screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }))
@@ -200,6 +225,7 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
+    expectFilledRegions([])
   })
 
   it('slides in mark or clear mode chosen by the start cell while leaving cats untouched', async (): Promise<void> => {
@@ -487,8 +513,14 @@ describe('App', (): void => {
       'data-invalid',
       'false',
     )
-    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('2 of 9 cats placed.')
+    expect(getProgressbar()).toHaveAttribute('data-status', 'playing')
+    expectFilledRegions(
+      filledRegionsFor([
+        [0, 1],
+        [0, 4],
+      ]),
+    )
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByText('Two cats cannot share a row.')).not.toBeInTheDocument()
   })
 
@@ -511,8 +543,9 @@ describe('App', (): void => {
     expect(screen.getAllByRole('button', { name: /breaks a rule$/ }).length).toBeGreaterThanOrEqual(
       2,
     )
-    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('9 of 9 cats placed.')
+    expect(getProgressbar()).toHaveAttribute('data-status', 'playing')
+    expectFilledRegions(filledRegionsFor([...solutionCats, [missingRow, extraColumn]]))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByText(/cannot share|cannot touch|only one cat/i)).not.toBeInTheDocument()
 
     const editableCell = screen.getAllByRole('button', { name: /: unmarked cell$/ })[0]
@@ -532,7 +565,8 @@ describe('App', (): void => {
       }),
     ).toHaveAttribute('data-invalid', 'false')
     expect(screen.queryByRole('button', { name: /breaks a rule$/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('8 of 9 cats placed.')
+    expect(getProgressbar()).toHaveAttribute('data-status', 'playing')
+    expectFilledRegions(filledRegionsFor(solutionCats))
 
     await user.dblClick(
       screen.getByRole('button', {
@@ -553,8 +587,9 @@ describe('App', (): void => {
     })
 
     await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }))
-    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 9 cats placed.')
+    expect(getProgressbar()).toHaveAttribute('data-status', 'playing')
+    expectFilledRegions(filledRegionsFor([[0, 1]]))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
     await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 5: unmarked cell' }))
     expect(
@@ -563,8 +598,13 @@ describe('App', (): void => {
     expect(
       screen.getByRole('button', { name: 'Row 1, column 5: cell with a cat, breaks a rule' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('2 of 9 cats placed.')
+    expect(getProgressbar()).toHaveAttribute('data-status', 'playing')
+    expectFilledRegions(
+      filledRegionsFor([
+        [0, 1],
+        [0, 4],
+      ]),
+    )
     expect(screen.queryByText('Two cats cannot share a row.')).not.toBeInTheDocument()
   })
 
@@ -577,6 +617,7 @@ describe('App', (): void => {
       await screen.findByText('Puzzle solved! Every row, column, and region has one cat.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'solved')
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     const firstColumn = (testSolution[0] as number) + 1
     expect(
       screen.getByRole('button', { name: `Row 1, column ${String(firstColumn)}: cell with a cat` }),

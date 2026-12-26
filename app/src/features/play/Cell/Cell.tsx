@@ -7,6 +7,10 @@ import styles from './Cell.module.css'
 // Matches the --color-region-0..8 tokens in styles/tokens.css.
 export const REGION_COLOR_COUNT = 9
 
+export function getRegionColor(region: number): string {
+  return `var(--color-region-${String(region % REGION_COLOR_COUNT)})`
+}
+
 const stateAriaLabels: Record<CellState, string> = {
   excluded: 'Excluded cell',
   occupied: 'Cell with a cat',
@@ -60,7 +64,7 @@ export function Cell({
   const baseAriaLabel = `${label}: ${stateAriaLabels[state].toLowerCase()}`
   const ariaLabel = invalid ? `${baseAriaLabel}, breaks a rule` : baseAriaLabel
   const style = {
-    '--cell-region-color': `var(--color-region-${String(region % REGION_COLOR_COUNT)})`,
+    '--cell-region-color': getRegionColor(region),
   } as CSSProperties
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
