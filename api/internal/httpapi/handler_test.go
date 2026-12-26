@@ -8,7 +8,7 @@ import (
 )
 
 func TestHealth(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
 	NewHandler().ServeHTTP(rec, req)
@@ -30,7 +30,7 @@ func TestHealth(t *testing.T) {
 }
 
 func TestHealthMethodNotAllowed(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
 	NewHandler().ServeHTTP(rec, req)
@@ -41,7 +41,7 @@ func TestHealthMethodNotAllowed(t *testing.T) {
 }
 
 func TestNotFound(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/nope", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/nope", nil)
 	rec := httptest.NewRecorder()
 
 	NewHandler().ServeHTTP(rec, req)

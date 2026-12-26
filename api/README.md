@@ -4,7 +4,9 @@ Go HTTP backend for Meowdoku.
 
 ## Requirements
 
-- Go 1.27.5 (pinned in `.mise.toml` at the repository root)
+- Go 1.27.5 (pinned in `.mise.toml` at the repository root; run `mise install` if you use mise)
+- `make`
+- A C toolchain such as `gcc` is required for `make test-race`
 
 ## Development
 
@@ -14,17 +16,37 @@ Run the server:
 make run
 ```
 
-Run tests and checks:
-
-```sh
-make check
-```
-
 Build the binary:
 
 ```sh
 make build
 ```
+
+## Verification
+
+All Go tools are pinned in `go.mod` via Go's `tool` directive and invoked with `go tool`, so no global tool installs are needed.
+
+```sh
+make check
+```
+
+`make check` is the deterministic verification gate. It runs:
+
+- `go mod tidy -diff` and `go mod verify`
+- `go build -trimpath ./...`
+- `go vet ./...`
+- `golangci-lint config verify`
+- `golangci-lint fmt --diff ./...`
+- `golangci-lint run ./...` (standard linters plus `errorlint`, `bodyclose`, `noctx`, and `gosec`)
+- `go test -count=1 -timeout=60s ./...`
+
+Additional targets:
+
+- `make fix` — applies safe automatic fixes (`go mod tidy`, `go fix`, `golangci-lint fmt`, `golangci-lint run --fix`); review the diff and rerun `make check`
+- `make fmt` / `make fmt-check` / `make lint` / `make vet` / `make test` — individual checks
+- `make test-race` — runs tests with the race detector
+- `make test-shuffle` — runs tests in randomized order (Go prints the seed for replay)
+- `make vuln` — runs `govulncheck ./...` against the live Go vulnerability database; advisory and scheduled in CI, not part of the deterministic `check` gate
 
 ## Configuration
 
