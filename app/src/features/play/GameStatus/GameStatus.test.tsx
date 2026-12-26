@@ -41,6 +41,7 @@ describe('GameStatus', (): void => {
     const status = screen.getByRole('status')
     expect(status).toHaveAttribute('data-status', 'solved')
     expect(status).toHaveTextContent('Puzzle solved! Every row, column, and region has one cat.')
+    expect(status.querySelectorAll('[data-confetti="true"]')).toHaveLength(8)
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })

@@ -27,6 +27,7 @@ export function PlayScreen(): ReactElement {
         onPressEnd={endPress}
         onPressStart={beginPress}
         puzzle={puzzle}
+        solved={feedback.status.kind === 'solved'}
       />
     </div>
   )

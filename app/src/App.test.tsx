@@ -617,6 +617,10 @@ describe('App', (): void => {
       await screen.findByText('Puzzle solved! Every row, column, and region has one cat.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'solved')
+    expect(screen.getByRole('group', { name: 'Meowdoku board' })).toHaveAttribute(
+      'data-solved',
+      'true',
+    )
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     const firstColumn = (testSolution[0] as number) + 1
     expect(

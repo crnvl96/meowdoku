@@ -121,6 +121,7 @@ export function useBoardGestures(
   onCellDoublePress: (index: number) => void,
   onPressStart: () => void,
   onPressEnd: () => void,
+  onCellTouch?: (index: number) => void,
 ): BoardGestureHandlers {
   const gestureState = useRef<GestureState>(createGestureState())
   const gestureBoard = useRef<HTMLDivElement | undefined>(undefined)
@@ -139,6 +140,7 @@ export function useBoardGestures(
             break
           case 'pressCell':
             onCellPress(action.cell, action.markMode)
+            onCellTouch?.(action.cell)
             break
           case 'doublePressCell':
             onCellDoublePress(action.cell)
@@ -146,7 +148,7 @@ export function useBoardGestures(
         }
       }
     },
-    [onCellDoublePress, onCellPress, onPressEnd, onPressStart],
+    [onCellDoublePress, onCellPress, onCellTouch, onPressEnd, onPressStart],
   )
 
   useEffect(() => {

@@ -7,12 +7,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { Cell, REGION_COLOR_COUNT } from './Cell'
 
 const baseProps = {
+  col: 0,
   index: 0,
   invalid: false,
   label: 'Row 1, column 1',
   onDoublePress: vi.fn(),
   region: 0,
   regionEdges: { bottom: false, left: false, right: false, top: false },
+  row: 0,
   state: 'unmarked' as const,
 }
 
@@ -22,6 +24,7 @@ describe('Cell', (): void => {
 
     const cell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })
     expect(cell).toHaveAttribute('data-cell-index', '0')
+    expect(cell).toHaveAttribute('data-state', 'unmarked')
     expect(cell).toHaveAttribute('aria-keyshortcuts', 'Shift+Enter Shift+Space')
     expect(cell).toBeEmptyDOMElement()
   })
@@ -30,6 +33,7 @@ describe('Cell', (): void => {
     render(<Cell {...baseProps} state="occupied" />)
 
     const cell = screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' })
+    expect(cell).toHaveAttribute('data-state', 'occupied')
     expect(cell.firstElementChild).toBeInTheDocument()
     expect(cell).not.toHaveTextContent(/\S/)
   })
@@ -38,7 +42,20 @@ describe('Cell', (): void => {
     render(<Cell {...baseProps} state="excluded" />)
 
     const cell = screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' })
+    expect(cell).toHaveAttribute('data-state', 'excluded')
     expect(cell).toHaveTextContent('X')
+  })
+
+  it('renders a fresh touch pulse for slide feedback', (): void => {
+    const { rerender } = render(<Cell {...baseProps} touchToken={1} />)
+    const cell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })
+    expect(cell.querySelectorAll('[data-touch-pulse="true"]')).toHaveLength(1)
+
+    rerender(<Cell {...baseProps} touchToken={2} />)
+    expect(cell.querySelectorAll('[data-touch-pulse="true"]')).toHaveLength(1)
+
+    rerender(<Cell {...baseProps} touchToken={undefined} />)
+    expect(cell.querySelectorAll('[data-touch-pulse="true"]')).toHaveLength(0)
   })
 
   it('calls onDoublePress with Shift+Enter and Shift+Space', (): void => {

@@ -45,7 +45,7 @@ type RenderBoardResult = {
   readonly onPressStart: ReturnType<typeof vi.fn>
 }
 
-function renderBoard(): RenderBoardResult {
+function renderBoard(solved = false): RenderBoardResult {
   const onCellDoublePress = vi.fn()
   const onCellPress = vi.fn()
   const onPressEnd = vi.fn()
@@ -59,6 +59,7 @@ function renderBoard(): RenderBoardResult {
       onPressEnd={onPressEnd}
       onPressStart={onPressStart}
       puzzle={puzzle}
+      solved={solved}
     />,
   )
   return { onCellDoublePress, onCellPress, onPressEnd, onPressStart }
@@ -75,6 +76,7 @@ describe('Board', (): void => {
     const { onCellDoublePress, onCellPress } = renderBoard()
 
     const group = screen.getByRole('group', { name: 'Meowdoku board' })
+    expect(group).toHaveAttribute('data-solved', 'false')
     expect(group.style.gridTemplateColumns).toMatch(/^repeat\(2, minmax\(0(?:px)?, 1fr\)\)$/)
     expect(screen.getAllByRole('button')).toHaveLength(4)
 
@@ -144,6 +146,27 @@ describe('Board', (): void => {
     fireEvent.pointerCancel(cells[0], mousePointer)
     expect(onPressEnd).toHaveBeenCalledTimes(3)
     expect(onPressStart).toHaveBeenCalledTimes(3)
+  })
+
+  it('marks the board solved for the winning celebration', (): void => {
+    renderBoard(true)
+
+    expect(screen.getByRole('group', { name: 'Meowdoku board' })).toHaveAttribute(
+      'data-solved',
+      'true',
+    )
+  })
+
+  it('stamps a touch pulse onto each cell crossed during a slide', (): void => {
+    renderBoard()
+    const cells = getCells()
+
+    fireEvent.pointerDown(cells[0], mousePointer)
+    expect(cells[0].querySelector('[data-touch-pulse="true"]')).toBeInTheDocument()
+    fireEvent.pointerMove(cells[1], mousePointer)
+    expect(cells[1].querySelector('[data-touch-pulse="true"]')).toBeInTheDocument()
+    fireEvent.pointerMove(cells[2], mousePointer)
+    expect(cells[2].querySelector('[data-touch-pulse="true"]')).toBeInTheDocument()
   })
 
   it('applies the start cell mark mode to each newly visited cell once while sliding', (): void => {

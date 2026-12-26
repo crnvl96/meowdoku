@@ -1,3 +1,4 @@
+import { useCallback, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import type { BoardPosition, BoardSnapshot } from '../../../game/board'
@@ -18,6 +19,7 @@ export type BoardProps = {
   readonly onPressEnd: () => void
   readonly onPressStart: () => void
   readonly puzzle: Puzzle
+  readonly solved?: boolean | undefined
 }
 
 function getRegionEdges(
@@ -44,7 +46,20 @@ export function Board({
   onPressEnd,
   onPressStart,
   puzzle,
+  solved = false,
 }: BoardProps): ReactElement {
+  const [touchTokens, setTouchTokens] = useState<ReadonlyMap<number, number>>(() => new Map())
+  const nextTouchToken = useRef(0)
+  const handleCellTouch = useCallback((index: number): void => {
+    nextTouchToken.current += 1
+    const token = nextTouchToken.current
+    setTouchTokens((current) => {
+      const next = new Map(current)
+      next.set(index, token)
+      return next
+    })
+  }, [])
+
   const { onClick, onDoubleClick, onPointerDown } = useBoardGestures(
     board.size,
     board.cells,
@@ -52,12 +67,14 @@ export function Board({
     onCellDoublePress,
     onPressStart,
     onPressEnd,
+    handleCellTouch,
   )
 
   return (
     <div
       aria-label="Meowdoku board"
       className={styles['board']}
+      data-solved={String(solved)}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onPointerDown={onPointerDown}
@@ -69,6 +86,7 @@ export function Board({
         const label = `Row ${String(position.row + 1)}, column ${String(position.col + 1)}`
         return (
           <Cell
+            col={position.col}
             index={index}
             invalid={invalidCells.has(index)}
             key={label}
@@ -78,7 +96,9 @@ export function Board({
             }}
             region={puzzle.regions[index] as number}
             regionEdges={getRegionEdges(puzzle.regions, board.size, index, position)}
+            row={position.row}
             state={cell.state}
+            touchToken={touchTokens.get(index)}
           />
         )
       })}

@@ -26,13 +26,16 @@ export type RegionEdges = {
 }
 
 export type CellProps = {
+  readonly col: number
   readonly index: number
   readonly invalid: boolean
   readonly label: string
   readonly onDoublePress: () => void
   readonly region: number
   readonly regionEdges: RegionEdges
+  readonly row: number
   readonly state: CellState
+  readonly touchToken?: number | undefined
 }
 
 function Mark({ state }: { readonly state: CellState }): ReactElement | null {
@@ -54,18 +57,23 @@ function isCatShortcut(event: KeyboardEvent<HTMLButtonElement>): boolean {
 }
 
 export function Cell({
+  col,
   index,
   invalid,
   label,
   onDoublePress,
   region,
   regionEdges,
+  row,
   state,
+  touchToken,
 }: CellProps): ReactElement {
   const baseAriaLabel = `${label}: ${stateAriaLabels[state].toLowerCase()}`
   const ariaLabel = invalid ? `${baseAriaLabel}, breaks a rule` : baseAriaLabel
   const style = {
+    '--cell-col': String(col),
     '--cell-region-color': getRegionColor(region),
+    '--cell-row': String(row),
   } as CSSProperties
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
@@ -87,11 +95,20 @@ export function Cell({
       data-region-left={String(regionEdges.left)}
       data-region-right={String(regionEdges.right)}
       data-region-top={String(regionEdges.top)}
+      data-state={state}
       onKeyDown={handleKeyDown}
       style={style}
       type="button"
     >
       <Mark state={state} />
+      {touchToken === undefined ? null : (
+        <span
+          aria-hidden="true"
+          className={styles['touchPulse']}
+          data-touch-pulse="true"
+          key={touchToken}
+        />
+      )}
     </button>
   )
 }

@@ -11,6 +11,24 @@ export type GameStatusProps = {
   readonly status: GameStatusValue
 }
 
+type ConfettiPiece = {
+  readonly color: string
+  readonly rotate: string
+  readonly x: string
+  readonly y: string
+}
+
+const CONFETTI_PIECES: ReadonlyArray<ConfettiPiece> = [
+  { color: 'var(--color-region-0)', rotate: '-150deg', x: '-42%', y: '-160%' },
+  { color: 'var(--color-region-4)', rotate: '110deg', x: '-30%', y: '150%' },
+  { color: 'var(--color-region-1)', rotate: '75deg', x: '-16%', y: '-190%' },
+  { color: 'var(--color-gold)', rotate: '-105deg', x: '18%', y: '-175%' },
+  { color: 'var(--color-region-2)', rotate: '145deg', x: '38%', y: '-130%' },
+  { color: 'var(--color-region-8)', rotate: '-65deg', x: '42%', y: '145%' },
+  { color: 'var(--color-region-6)', rotate: '195deg', x: '22%', y: '180%' },
+  { color: 'var(--color-region-7)', rotate: '-185deg', x: '-34%', y: '130%' },
+]
+
 function CatSilhouette(): ReactElement {
   return (
     <svg
@@ -28,15 +46,41 @@ function CatSilhouette(): ReactElement {
   )
 }
 
+function SolvedConfetti(): ReactElement {
+  return (
+    <span aria-hidden="true" className={styles['confetti']}>
+      {CONFETTI_PIECES.map((piece, index) => {
+        const style = {
+          '--confetti-color': piece.color,
+          '--confetti-rotate': piece.rotate,
+          '--confetti-x': piece.x,
+          '--confetti-y': piece.y,
+          animationDelay: `${String(index * 30)}ms`,
+        } as CSSProperties
+        return (
+          <span
+            aria-hidden="true"
+            className={styles['confettiPiece']}
+            data-confetti="true"
+            key={piece.color}
+            style={style}
+          />
+        )
+      })}
+    </span>
+  )
+}
+
 export function GameStatus({ filledRegions, size, status }: GameStatusProps): ReactElement {
   if (status.kind === 'solved') {
     return (
       <p aria-live="polite" className={styles['status']} data-status="solved" role="status">
+        <SolvedConfetti />
         <span aria-hidden="true" className={styles['sparkle']}>
           ✦
         </span>
-        <span>{status.message}</span>
-        <span aria-hidden="true" className={styles['sparkle']}>
+        <span className={styles['message']}>{status.message}</span>
+        <span aria-hidden="true" className={styles['sparkle']} data-sparkle="late">
           ✦
         </span>
       </p>
