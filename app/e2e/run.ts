@@ -233,6 +233,21 @@ function waitForCell(label: string): void {
   expectEqual(visible.visible, true, `${label} visibility`)
 }
 
+function doubleClickCell(labelPrefix: string): void {
+  const selector = `button[aria-label^="${labelPrefix}:"]`
+  const script = `(() => {
+    const cell = document.querySelector(${JSON.stringify(selector)})
+    if (!(cell instanceof HTMLElement)) {
+      throw new Error('cell not found')
+    }
+    for (const type of ['click', 'click', 'dblclick']) {
+      cell.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
+    }
+    return { ok: true }
+  })()`
+  agentBrowser(`double click ${labelPrefix}`, ['eval', script], isObject)
+}
+
 function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer()
@@ -490,9 +505,14 @@ try {
     ['find', 'role', 'button', 'click', '--name', `${firstCell}: excluded cell`],
     isObject,
   )
+  waitForCell(`${firstCell}: unmarked cell`)
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, false, 'unmarked save')
+  console.log('✓ single click toggles X -> empty')
+
+  doubleClickCell(firstCell)
   waitForCell(`${firstCell}: cell with a cat`)
   await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'occupied'), false, 'occupied save')
-  console.log('✓ X -> cat saved')
+  console.log('✓ double click places a cat and saves it')
 
   agentBrowser('reload after occupied', ['reload'], isObject)
   waitForCell(`${firstCell}: cell with a cat`)
@@ -503,9 +523,13 @@ try {
     ['find', 'role', 'button', 'click', '--name', `${firstCell}: cell with a cat`],
     isObject,
   )
+  waitForCell(`${firstCell}: cell with a cat`)
+  console.log('✓ single click leaves a cat in place')
+
+  doubleClickCell(firstCell)
   waitForCell(`${firstCell}: unmarked cell`)
   await waitForBoardState(apiBaseUrl, emptyBoardStates, false, 'unmarked save')
-  console.log('✓ cat -> empty saved')
+  console.log('✓ double click removes a cat')
 
   agentBrowser('reload after unmarked', ['reload'], isObject)
   waitForCell(`${firstCell}: unmarked cell`)

@@ -89,7 +89,7 @@ describe('App', (): void => {
     ).toBeInTheDocument()
   })
 
-  it('cycles the cell and saves the full board snapshot to the server', async (): Promise<void> => {
+  it('toggles clear and X with a single press and saves each change', async (): Promise<void> => {
     const user = userEvent.setup()
     render(<App />)
     await waitFor(() => {
@@ -104,11 +104,31 @@ describe('App', (): void => {
 
     await user.click(screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }))
     expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
+  })
+
+  it('places and removes a cat with a double press', async (): Promise<void> => {
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+
+    await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }))
+    expect(
       screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('occupied'))
 
     await user.click(screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }))
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+    ).toBeInTheDocument()
+    expect(saveBoardMock).toHaveBeenCalledTimes(3)
+
+    await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }))
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
@@ -192,13 +212,11 @@ describe('App', (): void => {
       expect(loadBoardMock).toHaveBeenCalledTimes(1)
     })
 
-    await user.click(screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }))
-    await user.click(screen.getByRole('button', { name: 'Row 1, column 2: excluded cell' }))
+    await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }))
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
     expect(screen.getByRole('status')).toHaveTextContent('1 of 4 cats placed.')
 
-    await user.click(screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }))
-    await user.click(screen.getByRole('button', { name: 'Row 1, column 4: excluded cell' }))
+    await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }))
     expect(
       screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat, breaks a rule' }),
     ).toBeInTheDocument()

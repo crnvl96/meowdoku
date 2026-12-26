@@ -25,6 +25,5 @@ X marks are there to help you think; you can place them freely and clear them ag
 
 ## Controls
 
-- **Tap** a cell to advance it through the fixed cycle: **clear → X → cat → clear**. The first tap marks an X, the second places a cat, and the third clears the cell.
-
-To place a cat from clear, tap the cell twice. To clear a cell again, tap it once more.
+- **Tap** a cell to toggle it between **clear** and **X**.
+- **Double tap** a cell to place a cat. Double tap a cell with a cat to clear it.

@@ -8,11 +8,18 @@ import styles from './Board.module.css'
 export type BoardProps = {
   readonly board: BoardSnapshot
   readonly invalidCells: ReadonlySet<number>
+  readonly onCellDoublePress: (index: number) => void
   readonly onCellPress: (index: number) => void
   readonly regions: ReadonlyArray<number>
 }
 
-export function Board({ board, invalidCells, onCellPress, regions }: BoardProps): ReactElement {
+export function Board({
+  board,
+  invalidCells,
+  onCellDoublePress,
+  onCellPress,
+  regions,
+}: BoardProps): ReactElement {
   return (
     <div
       aria-label="Meowdoku board"
@@ -29,6 +36,9 @@ export function Board({ board, invalidCells, onCellPress, regions }: BoardProps)
             invalid={invalidCells.has(index)}
             key={label}
             label={label}
+            onDoublePress={() => {
+              onCellDoublePress(index)
+            }}
             onPress={() => {
               onCellPress(index)
             }}

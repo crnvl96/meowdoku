@@ -18,11 +18,13 @@ const board: BoardSnapshot = {
 describe('Board', (): void => {
   it('renders sized cells with regions and invalid markers', async (): Promise<void> => {
     const user = userEvent.setup()
+    const onCellDoublePress = vi.fn()
     const onCellPress = vi.fn()
     render(
       <Board
         board={board}
         invalidCells={new Set([1])}
+        onCellDoublePress={onCellDoublePress}
         onCellPress={onCellPress}
         regions={[0, 1, 1, 0]}
       />,
@@ -48,5 +50,8 @@ describe('Board', (): void => {
 
     await user.click(occupiedCell)
     expect(onCellPress).toHaveBeenCalledWith(1)
+
+    await user.dblClick(occupiedCell)
+    expect(onCellDoublePress).toHaveBeenCalledWith(1)
   })
 })

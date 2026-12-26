@@ -17,6 +17,7 @@ export type CellProps = {
   readonly label: string
   readonly region: number
   readonly invalid: boolean
+  readonly onDoublePress: () => void
   readonly onPress: () => void
 }
 
@@ -34,7 +35,14 @@ function Mark({ state }: { readonly state: CellState }): ReactElement | null {
   return null
 }
 
-export function Cell({ invalid, label, onPress, region, state }: CellProps): ReactElement {
+export function Cell({
+  invalid,
+  label,
+  onDoublePress,
+  onPress,
+  region,
+  state,
+}: CellProps): ReactElement {
   const baseAriaLabel = `${label}: ${stateAriaLabels[state].toLowerCase()}`
   const ariaLabel = invalid ? `${baseAriaLabel}, breaks a rule` : baseAriaLabel
   const style = {
@@ -49,6 +57,7 @@ export function Cell({ invalid, label, onPress, region, state }: CellProps): Rea
       data-region={String(region)}
       data-state={state}
       onClick={onPress}
+      onDoubleClick={onDoublePress}
       style={style}
       type="button"
     >

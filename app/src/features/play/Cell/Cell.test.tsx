@@ -7,6 +7,7 @@ import { Cell } from './Cell'
 const baseProps = {
   invalid: false,
   label: 'Row 1, column 1',
+  onDoublePress: vi.fn(),
   onPress: vi.fn(),
   region: 0,
   state: 'unmarked' as const,
@@ -45,6 +46,15 @@ describe('Cell', (): void => {
 
     await user.click(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }))
     expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
+  it('calls onDoublePress when double pressed', async (): Promise<void> => {
+    const user = userEvent.setup()
+    const onDoublePress = vi.fn()
+    render(<Cell {...baseProps} onDoublePress={onDoublePress} />)
+
+    await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }))
+    expect(onDoublePress).toHaveBeenCalledTimes(1)
   })
 
   it('applies region colors and marks invalid placements', (): void => {
