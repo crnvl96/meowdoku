@@ -1,5 +1,10 @@
 allowBuilds:
   agent-browser: true
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
+minimumReleaseAgeExclude:
+  - testcontainers@12.2.4
 permissions:
   agent-browser:
     skills: true

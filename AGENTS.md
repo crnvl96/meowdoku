@@ -17,7 +17,7 @@ Run from the repository root.
 ### App
 
 - `make -C app check` — required deterministic verification gate. It verifies the frozen pnpm lockfile, strict `tsc -b`, `oxlint --deny-warnings` with `@nkzw/oxlint-config` and type-aware `tsrs`, `oxfmt --check`, Vitest coverage thresholds, and the production build.
-- `make -C app e2e` — builds and runs the `agent-browser` verification harness (including its axe accessibility audit). Required for UI or flow changes; install the browser once locally with `cd app && pnpm exec agent-browser install` if system Chrome is unavailable.
+- `make -C app e2e` — builds the API container image with Testcontainers, runs the real API/SQLite container plus the production frontend build, and drives the `agent-browser` verification harness (including its axe accessibility audit). Requires a Docker-compatible container runtime; install the browser once locally with `cd app && pnpm exec agent-browser install` if system Chrome is unavailable. Required for UI or flow changes.
 - `make -C app fix` — applies `oxfmt` and `oxlint --fix`. Review the diff and rerun `make -C app check`.
 - `make -C app test-coverage` — unit and component tests with coverage thresholds.
 - `make -C app audit` — runs `pnpm audit --audit-level high`. Advisory; scheduled in CI and not part of the deterministic `check` gate.

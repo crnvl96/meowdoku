@@ -22,6 +22,15 @@ Build the binary:
 make build
 ```
 
+## Container
+
+```sh
+docker build -t meowdoku-api .
+docker run --rm -p 8080:8080 meowdoku-api
+```
+
+The container stores the SQLite database at `/data/meowdoku.db`.
+
 ## Verification
 
 All Go tools are pinned in `go.mod` via Go's `tool` directive and invoked with `go tool`, so no global tool installs are needed.

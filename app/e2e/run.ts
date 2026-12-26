@@ -1,10 +1,11 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+
+import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers'
 
 type Envelope = {
   readonly success: boolean
@@ -62,8 +63,8 @@ const port = 4173
 const baseUrl = `http://${host}:${port}/`
 const session = `meowdoku-e2e-${process.pid}`
 const commandTimeoutMs = 30_000
-const apiBuildTimeoutMs = 120_000
 const serverTimeoutMs = 15_000
+const apiStartupTimeoutMs = 120_000
 
 const localRequire = createRequire(import.meta.url)
 const agentBrowserLauncher = localRequire.resolve('agent-browser/bin/agent-browser.js')
@@ -250,25 +251,6 @@ function assertPortAvailable(): Promise<void> {
   })
 }
 
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer()
-    probe.once('error', reject)
-    probe.listen(0, host, () => {
-      const address = probe.address()
-      if (address === null || typeof address === 'string') {
-        probe.close()
-        reject(new Error('Could not determine a free port'))
-        return
-      }
-      const freePort = address.port
-      probe.close(() => {
-        resolve(freePort)
-      })
-    })
-  })
-}
-
 function waitForServer(server: ChildProcess, url: string, getLogs: () => string): Promise<void> {
   return new Promise((resolve, reject) => {
     let settled = false
@@ -358,27 +340,6 @@ function closeAgentBrowser(): void {
   )
 }
 
-function buildAPI(tempDirectory: string): string {
-  const binaryPath = join(tempDirectory, 'meowdoku-api')
-  const result = spawnSync('go', ['build', '-trimpath', '-o', binaryPath, './cmd/api'], {
-    cwd: apiRoot,
-    encoding: 'utf8',
-    timeout: apiBuildTimeoutMs,
-  })
-  if (result.error !== undefined) {
-    throw new Error(`go build could not run: ${result.error.message}`, {
-      cause: result.error,
-    })
-  }
-  if (result.status !== 0) {
-    throw new Error(
-      `go build failed with status ${String(result.status)}:\n` +
-        `${result.stdout.trim()}\n${result.stderr.trim()}`,
-    )
-  }
-  return binaryPath
-}
-
 function collectLogs(child: ChildProcess): () => string {
   let logs = ''
   child.stdout?.on('data', (chunk: Buffer) => {
@@ -447,30 +408,26 @@ async function waitForBoardState(
 }
 
 await assertPortAvailable()
-const tempDirectory = mkdtempSync(join(tmpdir(), 'meowdoku-e2e-'))
 let previewServer: ChildProcess | undefined
-let apiServer: ChildProcess | undefined
+let apiContainer: StartedTestContainer | undefined
 
 try {
-  const apiBinary = buildAPI(tempDirectory)
-  const apiPort = await getFreePort()
-  const apiBaseUrl = `http://${host}:${apiPort}`
+  const apiImage = await GenericContainer.fromDockerfile(apiRoot).build()
+  apiContainer = await apiImage
+    .withExposedPorts(8080)
+    .withEnvironment({
+      DATABASE_PATH: '/data/meowdoku.db',
+      PORT: '8080',
+    })
+    .withWaitStrategy(Wait.forHttp('/healthz', 8080))
+    .withStartupTimeout(apiStartupTimeoutMs)
+    .start()
 
-  apiServer = spawn(apiBinary, [], {
-    cwd: apiRoot,
-    env: {
-      ...process.env,
-      DATABASE_PATH: join(tempDirectory, 'meowdoku.db'),
-      PORT: String(apiPort),
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  const getApiLogs = collectLogs(apiServer)
-  await waitForServer(apiServer, `${apiBaseUrl}/healthz`, getApiLogs)
-  console.log(`✓ API ready at ${apiBaseUrl}`)
+  const apiBaseUrl = `http://${apiContainer.getHost()}:${String(apiContainer.getMappedPort(8080))}`
+  console.log(`✓ API container ready at ${apiBaseUrl}`)
 
   await waitForBoardState(apiBaseUrl, 'unmarked', false, 'seeded board')
-  console.log('✓ GET /api/board serves the seeded 1x1 board')
+  console.log('✓ GET /api/board serves the seeded 1x1 board from the API container')
 
   previewServer = spawn(
     process.execPath,
@@ -552,8 +509,7 @@ try {
   if (previewServer !== undefined) {
     await stopProcess(previewServer)
   }
-  if (apiServer !== undefined) {
-    await stopProcess(apiServer)
+  if (apiContainer !== undefined) {
+    await apiContainer.stop({ timeout: 5000 })
   }
-  rmSync(tempDirectory, { force: true, recursive: true })
 }
