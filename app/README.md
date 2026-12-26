@@ -1,6 +1,6 @@
 # Meowdoku app
 
-React + TypeScript frontend for Meowdoku, built with Vite and managed with pnpm.
+React + TypeScript frontend for Meowdoku, built with Vite and managed with pnpm. It is an installable PWA designed primarily for iOS Safari Home Screen use.
 
 ## Requirements
 
@@ -22,7 +22,19 @@ pnpm install
 pnpm dev
 ```
 
-Vite proxies `/api` to `http://127.0.0.1:8080`; override the target with `MEOWDOKU_API_URL` if needed. The API stores the current board in SQLite.
+Vite proxies `/api` to `http://127.0.0.1:8080`; override the target with `MEOWDOKU_API_URL` if needed. The API stores the current board in SQLite. The dev server does not register the service worker; use `pnpm build && pnpm preview` to test the production PWA shell and offline behavior locally.
+
+## PWA
+
+- `public/manifest.webmanifest` describes the standalone app, theme/background colors, and SVG/PNG/maskable icons.
+- `index.html` includes iOS Home Screen metadata, versioned `apple-touch-icon` links, and portrait startup images for current iPhone/iPad screen sizes under `public/splash/`.
+- `pwa/service-worker.js` is the service worker template. The Vite build plugin in `vite.config.ts` generates `dist/sw.js` with a content-derived cache version and every built shell asset precached.
+- The service worker serves navigations network-first with the cached `index.html` fallback, serves built static assets cache-first, and bypasses `/api/` so board snapshots are never served stale.
+- `src/main.tsx` registers `/sw.js` with `updateViaCache: 'none'` in production and requests persistent storage when available.
+- `src/features/play/boardStorage.ts` caches the latest board snapshot and pending-sync flag in `localStorage`. `useGameSession` restores it, retries pending saves on `online` and `visibilitychange`, and queues rapid edits in order.
+- Touch double-taps are detected via pointer events in `Cell.tsx` so placing/removing cats does not depend on native iOS Safari `dblclick` behavior; mouse double-clicks and keyboard controls continue to work.
+
+When deploying the production build, serve `sw.js` with `Cache-Control: no-cache` so browsers pick up new service worker versions promptly. Use HTTPS (or localhost during development) because service workers require a secure context.
 
 ## Verification
 
@@ -37,28 +49,32 @@ make check
 - `pnpm lint` — `oxlint --deny-warnings` using `@nkzw/oxlint-config` with type-aware rules via `tsrs`
 - `pnpm fmt:check` — `oxfmt --check` with the project formatter configuration
 - `pnpm test:coverage` — Vitest + React Testing Library with 80% coverage thresholds
-- `pnpm build` — production Vite build
+- `pnpm build` — production Vite build plus generated `dist/sw.js`
 
 Additional targets:
 
 - `make test` / `make test-watch` — unit and component tests
 - `make test-coverage` — unit and component tests with coverage thresholds
-- `make e2e` — builds the API container image with Testcontainers and runs it with an isolated SQLite database inside the container, serves the production build, and drives `agent-browser` through game state persistence and reload checks plus its axe-core accessibility audit
+- `make e2e` — builds the API container image with Testcontainers and runs it with an isolated SQLite database inside the container, serves the production build, and drives `agent-browser` through game persistence, touch double-tap, PWA asset checks, service-worker offline reload, offline local persistence, reconnect sync, and an axe-core accessibility audit
 - `make fix` — applies `oxfmt` then `oxlint --fix`
 - `make fmt` / `make fmt-check` / `make lint` / `make typecheck` / `make build` — individual checks
 - `make audit` — `pnpm audit --audit-level high` against the live advisory database; advisory and not part of the deterministic `check` gate
 
 ## Source layout
 
-- `src/api/` — typed HTTP client for board snapshots.
+- `src/api/` — typed HTTP client and board snapshot validation.
 - `src/game/` — pure game domain: cells, puzzle factory, rules.
 - `src/features/play/` — gameplay feature:
   - `PlayScreen.tsx` — feature container composing the board and status.
-  - `useGameSession.ts` — stateful session hook for puzzle setup, loading, saving, and cell presses.
+  - `useGameSession.ts` — stateful session hook for puzzle setup, loading, local persistence, save queue/retry, and cell presses.
+  - `boardStorage.ts` — validated `localStorage` cache for the board snapshot + pending flag.
   - `gameFeedback.ts` — pure derived state for violations, invalid cells, and status messages.
   - `Board/`, `Cell/`, `GameStatus/` — presentational components with colocated CSS Modules and tests.
 - `src/styles/` — shared design tokens and global base styles.
 - `src/App.tsx` — thin application shell and composition root.
+- `src/main.tsx` — root render, service worker registration, persistent storage request.
+- `pwa/service-worker.js` — offline app-shell service worker template injected at build time.
+- `public/` — favicon, web app manifest, icons, and iOS splash images.
 
 Feature-specific components and state live inside the feature. Promote code to shared folders only when a second feature genuinely needs it.
 
@@ -67,6 +83,7 @@ Feature-specific components and state live inside the feature. Promote code to s
 - Component styles live next to their component in `*.module.css` files (CSS Modules).
 - Shared design tokens are CSS custom properties defined in `src/styles/tokens.css`.
 - Global resets and base element styles live in `src/styles/global.css`.
+- The light Root Loops theme, safe-area padding, reduced-motion handling, forced-colors fallbacks, and responsive board/status sizing are part of the iOS Home Screen experience.
 
 ## Test layout
 

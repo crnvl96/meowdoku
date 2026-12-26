@@ -1,11 +1,13 @@
 # App and server architecture
 
-Meowdoku is a single-player logic puzzle. The app owns gameplay, local puzzle/rules evaluation, and all rule feedback. The server only validates the board structure and persists snapshots.
+Meowdoku is a single-player logic puzzle built as an installable PWA for iOS Home Screen use. The app owns gameplay, local puzzle/rules evaluation, and all rule feedback. The server only validates the board structure and persists snapshots.
 
 ```mermaid
 flowchart LR
     player([Player]) --> app["App — React + TypeScript"]
     app -->|"local rules, violations, solved"| player
+    app -->|"board snapshot + pending flag"| local[("localStorage")]
+    sw["Service worker"] -->|"cached app shell"| app
     app -->|"GET / PUT /api/board"| api["API — Go"]
     api --> db[("SQLite")]
 ```
@@ -15,10 +17,11 @@ flowchart LR
 The app is responsible for the game experience:
 
 - **Owns puzzle and board setup.** `createPuzzle(4)` builds the local 4×4 region map and `createBoard(4)` creates the initial unmarked board.
-- **Runs the play session.** Single click toggles a cell between `clear` and `X`; double click places or removes a cat.
+- **Runs the play session.** Tap or click a cell to toggle between `clear` and `X`; double-tap or double-click places or removes a cat. Touch double-taps are recognized directly from pointer events for iOS Safari, and keyboard controls are available as well.
 - **Evaluates rules locally.** `evaluateRules` and `isSolved` run on every board state and drive violation highlighting, status messages, and the solved state immediately.
 - **Renders feedback.** `Board`, `Cell`, and `GameStatus` display regions, marks, violations, progress, and the solved state.
-- **Syncs through the API.** On mount the app requests the saved board with `GET /api/board`. Each cell change updates local state immediately and sends the full board snapshot with `PUT /api/board`. If loading or saving fails, play continues locally.
+- **Restores locally and syncs through the API.** The latest snapshot is cached in `localStorage` with a pending-sync flag. On launch, the app restores that snapshot; if an edit is still pending, it retries saving instead of overwriting with an older server snapshot. Otherwise it requests the saved board with `GET /api/board`. Each cell change updates local state and the local cache immediately and sends the full board snapshot with `PUT /api/board`. Failed saves stay pending and retry when the app becomes visible, reconnects online, or receives another edit.
+- **Ships a PWA shell.** `manifest.webmanifest`, Apple touch icons, and portable iOS splash screens make the app installable from Safari. A service worker precaches the built app shell (HTML, JS, CSS, icons, manifest, splash images) so the app launches offline; `/api/` requests are never cached by the service worker.
 
 ## Server
 
@@ -35,22 +38,33 @@ The server owns durable state and structural validation:
 sequenceDiagram
     actor Player
     participant App
+    participant Local as localStorage
+    participant SW as Service worker
     participant API as Go API
     participant DB as SQLite
 
-    App->>API: GET /api/board
-    API->>DB: Load current board
-    DB-->>API: Stored size + cells
-    API-->>App: size, cells
+    SW->>App: Serve precached app shell offline or online
+    App->>Local: Restore cached board + pending flag
+    alt Pending offline edit exists
+        App->>API: PUT /api/board (retry when online/visible)
+    else No pending edit
+        App->>API: GET /api/board
+        API->>DB: Load current board
+        DB-->>API: Stored size + cells
+        API-->>App: size, cells
+        App->>Local: Cache board as synced
+    end
 
     loop While playing
-        Player->>App: Single click / double click a cell
+        Player->>App: Single or double press, double-tap, or keyboard action
         App->>App: Update local board
         App->>App: Evaluate rules locally
         App-->>Player: Immediate violation/solved feedback
+        App->>Local: Cache board as pending
         App->>API: PUT /api/board (full snapshot)
         API->>API: Validate board structure and size match
         API->>DB: Save cells
         API-->>App: Saved size, cells
+        App->>Local: Mark cache synced
     end
 ```

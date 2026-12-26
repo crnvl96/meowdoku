@@ -31,6 +31,28 @@ type AccessibilityResult = {
   readonly violations: ReadonlyArray<unknown>
 }
 
+type EvalResult = {
+  readonly result: unknown
+}
+
+type PwaManifest = {
+  readonly background_color?: unknown
+  readonly display?: unknown
+  readonly icons?: unknown
+  readonly name?: unknown
+  readonly scope?: unknown
+  readonly short_name?: unknown
+  readonly start_url?: unknown
+  readonly theme_color?: unknown
+}
+
+type PwaManifestIcon = {
+  readonly purpose?: unknown
+  readonly sizes?: unknown
+  readonly src?: unknown
+  readonly type?: unknown
+}
+
 type VitePackageManifest = {
   readonly bin: {
     readonly vite: string
@@ -118,6 +140,18 @@ function isAccessibilityResult(value: unknown): value is AccessibilityResult {
     'violations' in value &&
     Array.isArray(value.violations)
   )
+}
+
+function isPwaManifest(value: unknown): value is PwaManifest {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isPwaManifestIcon(value: unknown): value is PwaManifestIcon {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isEvalResult(value: unknown): value is EvalResult {
+  return typeof value === 'object' && value !== null && 'result' in value
 }
 
 function isVitePackageManifest(value: unknown): value is VitePackageManifest {
@@ -229,6 +263,171 @@ function waitForCell(label: string): void {
     isVisibleResult,
   )
   expectEqual(visible.visible, true, `${label} visibility`)
+}
+
+function touchDoubleTapCell(labelPrefix: string): void {
+  const selector = `button[aria-label^="${labelPrefix}:"]`
+  const script = `(async () => {
+    const cell = document.querySelector(${JSON.stringify(selector)})
+    if (!(cell instanceof HTMLElement)) {
+      throw new Error('cell not found')
+    }
+    for (let index = 0; index < 2; index += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      cell.dispatchEvent(
+        new PointerEvent('pointerup', {
+          bubbles: true,
+          isPrimary: true,
+          pointerType: 'touch',
+        }),
+      )
+    }
+    return { ok: true }
+  })()`
+  agentBrowser(`touch double tap ${labelPrefix}`, ['eval', script], isObject)
+}
+
+function setOffline(offline: boolean): void {
+  agentBrowser(
+    offline ? 'go offline' : 'go online',
+    ['set', 'offline', offline ? 'on' : 'off'],
+    isObject,
+  )
+}
+
+async function fetchOk(url: string): Promise<Response> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
+  if (!response.ok) {
+    throw new Error(`GET ${url} failed with status ${String(response.status)}`)
+  }
+  return response
+}
+
+function linkHrefs(html: string, rel: string): ReadonlyArray<string> {
+  const links: Array<string> = []
+  for (const match of html.matchAll(new RegExp(`<link[^>]+rel="${rel}"[^>]*>`, 'g'))) {
+    const href = /href="([^"]+)"/.exec(match[0])
+    if (href?.[1] !== undefined) {
+      links.push(href[1])
+    }
+  }
+  return links
+}
+
+async function checkPwaAssets(origin: string): Promise<void> {
+  const manifest: unknown = await (await fetchOk(`${origin}manifest.webmanifest`)).json()
+  if (!isPwaManifest(manifest)) {
+    throw new Error('manifest.webmanifest is not an object')
+  }
+  const expectedFields: ReadonlyArray<readonly [keyof PwaManifest, string]> = [
+    ['name', 'Meowdoku'],
+    ['short_name', 'Meowdoku'],
+    ['start_url', '/'],
+    ['scope', '/'],
+    ['display', 'standalone'],
+    ['theme_color', '#f4f2f9'],
+    ['background_color', '#f4f2f9'],
+  ]
+  for (const [field, expected] of expectedFields) {
+    if (manifest[field] !== expected) {
+      throw new Error(
+        `manifest ${field}: expected ${expected}, got ${JSON.stringify(manifest[field])}`,
+      )
+    }
+  }
+  const { icons } = manifest
+  if (!Array.isArray(icons) || icons.length === 0) {
+    throw new Error('manifest has no icons')
+  }
+  const iconPurposes = new Set<string>()
+  for (const icon of icons) {
+    if (!isPwaManifestIcon(icon)) {
+      throw new Error('manifest icon is not an object')
+    }
+    const { purpose, sizes, src, type } = icon
+    if (
+      typeof purpose !== 'string' ||
+      typeof sizes !== 'string' ||
+      typeof src !== 'string' ||
+      typeof type !== 'string'
+    ) {
+      throw new Error('manifest icon has invalid fields')
+    }
+    iconPurposes.add(`${sizes}:${purpose}`)
+    await fetchOk(new URL(src, origin).href)
+  }
+  for (const expected of ['192x192:any', '512x512:any', '512x512:maskable']) {
+    if (!iconPurposes.has(expected)) {
+      throw new Error(`manifest is missing icon ${expected}`)
+    }
+  }
+
+  const html = await (await fetchOk(origin)).text()
+  if (linkHrefs(html, 'manifest').length !== 1) {
+    throw new Error('index.html should link one web app manifest')
+  }
+  for (const meta of [
+    'name="apple-mobile-web-app-capable" content="yes"',
+    'name="apple-mobile-web-app-status-bar-style" content="default"',
+    'name="apple-mobile-web-app-title" content="Meowdoku"',
+  ]) {
+    if (!html.includes(meta)) {
+      throw new Error(`index.html is missing ${meta}`)
+    }
+  }
+  const touchIcons = linkHrefs(html, 'apple-touch-icon')
+  if (touchIcons.length !== 3) {
+    throw new Error(`index.html should link 3 apple-touch-icons, found ${touchIcons.length}`)
+  }
+  for (const href of touchIcons) {
+    await fetchOk(new URL(href, origin).href)
+  }
+  const splashImages = linkHrefs(html, 'apple-touch-startup-image')
+  if (splashImages.length < 20) {
+    throw new Error(`index.html should link iOS splash screens, found ${splashImages.length}`)
+  }
+  for (const href of splashImages) {
+    await fetchOk(new URL(href, origin).href)
+  }
+
+  const serviceWorker = await (await fetchOk(`${origin}sw.js`)).text()
+  if (!serviceWorker.includes('/index.html') || !serviceWorker.includes('CACHE_NAME')) {
+    throw new Error('sw.js does not precache the app shell')
+  }
+}
+
+function waitForControlledServiceWorker(): Promise<void> {
+  const script = `(async () => {
+    if (!('serviceWorker' in navigator)) {
+      return { active: false, controlled: false }
+    }
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    return {
+      active: registrations.some((registration) => registration.active !== null),
+      controlled: navigator.serviceWorker.controller !== null,
+    }
+  })()`
+  return (async (): Promise<void> => {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      try {
+        const { result } = agentBrowser('service worker state', ['eval', script], isEvalResult)
+        if (
+          typeof result === 'object' &&
+          result !== null &&
+          'active' in result &&
+          result.active === true &&
+          'controlled' in result &&
+          result.controlled === true
+        ) {
+          return
+        }
+      } catch {
+        // The service worker may still be registering.
+      }
+      await sleep(50)
+    }
+    throw new Error('Timed out waiting for an active, controlling service worker')
+  })()
 }
 
 function doubleClickCell(labelPrefix: string): void {
@@ -473,6 +672,9 @@ try {
   await waitForServer(previewServer, baseUrl, getPreviewLogs)
   console.log(`✓ preview server ready at ${baseUrl}`)
 
+  await checkPwaAssets(baseUrl)
+  console.log('✓ manifest, icons, iOS metadata, splash screens, and sw.js are served')
+
   const opened = agentBrowser('open', ['open', baseUrl], isOpenResult)
   expectEqual(opened.url, baseUrl, 'opened URL')
   expectEqual(opened.title, 'Meowdoku', 'document title')
@@ -528,6 +730,51 @@ try {
   agentBrowser('reload after unmarked', ['reload'], isObject)
   waitForCell(`${firstCell}: unmarked cell`)
   console.log('✓ empty state restored after reload')
+
+  touchDoubleTapCell(firstCell)
+  waitForCell(`${firstCell}: cell with a cat`)
+  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'occupied'), 'touch cat save')
+  console.log('✓ touch double tap places a cat and saves it')
+
+  touchDoubleTapCell(firstCell)
+  waitForCell(`${firstCell}: unmarked cell`)
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'touch cat removal save')
+  console.log('✓ touch double tap removes a cat')
+
+  await waitForControlledServiceWorker()
+  console.log('✓ service worker is active and controlling the app')
+
+  setOffline(true)
+  agentBrowser('offline reload', ['reload'], isObject)
+  waitForCell(`${firstCell}: unmarked cell`)
+  console.log('✓ offline app shell loads from the service worker cache')
+
+  agentBrowser(
+    'click offline cell',
+    ['find', 'role', 'button', 'click', '--name', `${firstCell}: unmarked cell`],
+    isObject,
+  )
+  waitForCell(`${firstCell}: excluded cell`)
+  agentBrowser('offline reload after edit', ['reload'], isObject)
+  waitForCell(`${firstCell}: excluded cell`)
+  console.log('✓ offline play persists across reloads in local storage')
+
+  setOffline(false)
+  // CDP offline emulation can miss firing `online` after a reload; trigger the same app event explicitly.
+  agentBrowser(
+    'notify app online',
+    ['eval', `window.dispatchEvent(new Event('online'))`],
+    isEvalResult,
+  )
+  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'excluded'), 'offline edit synced')
+  console.log('✓ pending offline edit syncs to the API when back online')
+  agentBrowser(
+    'clear synced offline edit',
+    ['find', 'role', 'button', 'click', '--name', `${firstCell}: excluded cell`],
+    isObject,
+  )
+  waitForCell(`${firstCell}: unmarked cell`)
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'clear synced edit')
 
   const pageErrors = agentBrowser('page errors', ['errors'], isErrorsResult)
   if (pageErrors.errors.length > 0) {

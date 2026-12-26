@@ -118,10 +118,12 @@ api/                 Go REST API + board persistence + SQLite store
   internal/store/    SQLite persistence, migrations, sqlc queries
   internal/store/db/ Generated sqlc code (do not edit by hand)
   internal/httpapi/  HTTP transport for /healthz and /api/board
-app/                 React + TypeScript + Vite frontend
-  src/api/           Typed API client
+app/                 React + TypeScript + Vite PWA frontend
+  src/api/           Typed API client and board validation
   src/game/          Frontend cell model, puzzle factory, rules
-  src/features/play/ Gameplay feature container, session hook, and components
+  src/features/play/ Gameplay feature container, session hook, local board cache, components
+  pwa/               Service worker template (build injects precache manifest)
+  public/            Manifest, icons, and iOS splash screens
   e2e/               agent-browser + Testcontainers E2E harness
 docs/                Rules, architecture, and domain documentation
 dev/                 Development container entrypoint
@@ -161,13 +163,15 @@ make -C app e2e      # required for UI/flow changes
 
 ### App targets
 
-- `make -C app check` — frozen lockfile install, strict typecheck, lint, formatting, tests with coverage thresholds, production build
+- `make -C app check` — frozen lockfile install, strict typecheck, lint, formatting, tests with coverage thresholds, production build (including generated `dist/sw.js`)
 - `make -C app fix` — applies formatter and linter fixes
 - `make -C app test` / `test-watch` / `test-coverage` — unit/component tests
-- `make -C app e2e` — builds the API container image with Testcontainers, runs the real API + SQLite container, serves the production frontend build, and drives `agent-browser` through persistence/reload checks and an axe accessibility audit
+- `make -C app e2e` — builds the API container image with Testcontainers, runs the real API + SQLite container, serves the production frontend build, and drives `agent-browser` through persistence/reload checks, touch double-taps, PWA metadata/service-worker checks, offline launch/local persistence, reconnect sync, and an axe accessibility audit
 - `make -C app audit` — advisory dependency audit
 
 E2E uses Testcontainers to build and start the real API image, so Docker must be running. The harness chooses a free preview port and passes `--bypass-lock`, so it can run while your local `pnpm preview` is running.
+
+The production build generates `app/dist/sw.js` from `app/pwa/service-worker.js` and precaches the built app shell. `pnpm dev` does not register the service worker; use `pnpm build && pnpm preview` for local PWA/offline testing. Deployments should serve `sw.js` with `Cache-Control: no-cache` and HTTPS.
 
 ## Coding notes
 
@@ -177,6 +181,7 @@ E2E uses Testcontainers to build and start the real API image, so Docker must be
   - App: Vitest, React Testing Library, deterministic fixtures; E2E via `agent-browser` and pinned `app/e2e/agent-browser.json`.
 - Use the pinned toolchains and tools from `api/go.mod` / `app/package.json`; do not install unpinned versions or use `@latest`.
 - Rules, violations, and solved state are evaluated locally in the app; the server only validates board structure and size before persisting it.
+- iOS Safari is the primary PWA target: safe-area padding, touch pointer handling, standalone metadata, opaque icons/splash images, and offline shell caching should be preserved when changing UI or build behavior.
 - Add regression tests for bug fixes and run the applicable checks before committing.
 
 ## Environment reference

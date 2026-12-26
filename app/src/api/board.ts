@@ -27,7 +27,7 @@ function isCellState(value: unknown): value is CellState {
   return typeof value === 'string' && CELL_STATE_VALUES.includes(value)
 }
 
-function parseBoard(value: unknown): BoardSnapshot {
+export function parseBoardSnapshot(value: unknown): BoardSnapshot {
   if (!isRawBoard(value)) {
     throw new Error('Invalid board response')
   }
@@ -57,7 +57,7 @@ async function readBoardResponse(response: Response): Promise<BoardSnapshot> {
     throw new Error(`Board request failed with status ${String(response.status)}`)
   }
   const payload: unknown = await response.json()
-  return parseBoard(payload)
+  return parseBoardSnapshot(payload)
 }
 
 export async function loadBoard(): Promise<BoardSnapshot> {

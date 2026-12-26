@@ -1,16 +1,21 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BoardCell, BoardSnapshot } from './api/board'
 import { loadBoard, saveBoard } from './api/board'
 import App from './App'
+import { readStoredBoard, storeBoard } from './features/play/boardStorage'
 import type { CellState } from './game/cell'
 
-vi.mock('./api/board', () => ({
-  loadBoard: vi.fn(),
-  saveBoard: vi.fn(),
-}))
+vi.mock('./api/board', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api/board')>()
+  return {
+    ...actual,
+    loadBoard: vi.fn(),
+    saveBoard: vi.fn(),
+  }
+})
 
 const loadBoardMock = vi.mocked(loadBoard)
 const saveBoardMock = vi.mocked(saveBoard)
@@ -42,11 +47,24 @@ function snapshotWithCats(
 }
 
 beforeEach((): void => {
+  window.localStorage.clear()
   loadBoardMock.mockReset()
   saveBoardMock.mockReset()
   loadBoardMock.mockResolvedValue(unmarkedSnapshot)
   saveBoardMock.mockResolvedValue(unmarkedSnapshot)
 })
+
+afterEach((): void => {
+  vi.restoreAllMocks()
+})
+
+async function settlePromises(): Promise<void> {
+  await act(async (): Promise<void> => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
+  })
+}
 
 describe('App', (): void => {
   it('renders a 4x4 board and an accessible page heading', async (): Promise<void> => {
@@ -63,6 +81,8 @@ describe('App', (): void => {
     await waitFor(() => {
       expect(loadBoardMock).toHaveBeenCalledTimes(1)
     })
+    window.dispatchEvent(new Event('online'))
+    expect(saveBoardMock).not.toHaveBeenCalled()
   })
 
   it('loads the saved cell state from the server', async (): Promise<void> => {
@@ -75,6 +95,7 @@ describe('App', (): void => {
     expect(
       screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }),
     ).toBeInTheDocument()
+    expect(readStoredBoard()).toEqual({ board: snapshotWithFirstCell('excluded'), pending: false })
   })
 
   it('toggles clear and X with a single press and saves each change', async (): Promise<void> => {
@@ -121,6 +142,34 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
+  })
+
+  it('places a cat and toggles marks with the keyboard', async (): Promise<void> => {
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+    const cell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })
+    cell.focus()
+
+    await user.keyboard('{Shift>}{Enter}{/Shift}')
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+    ).toBeInTheDocument()
+    expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('occupied'))
+
+    await user.keyboard('{Shift>}{Enter}{/Shift}')
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
+
+    await user.keyboard('{Enter}')
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+    expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('excluded'))
   })
 
   it('renders the local puzzle region colors on the board', async (): Promise<void> => {
@@ -248,6 +297,135 @@ describe('App', (): void => {
     expect(saveBoardMock).toHaveBeenCalledWith(snapshotWithFirstCell('excluded'))
     await act(async (): Promise<void> => {
       await Promise.resolve()
+    })
+  })
+
+  it('restores the locally cached board when the server is unavailable', async (): Promise<void> => {
+    storeBoard(snapshotWithFirstCell('occupied'), false)
+    loadBoardMock.mockRejectedValue(new Error('offline'))
+
+    render(<App />)
+
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+    ).toBeInTheDocument()
+  })
+
+  it('syncs a pending offline board without loading the stale server board', async (): Promise<void> => {
+    const pending = snapshotWithFirstCell('excluded')
+    storeBoard(pending, true)
+    saveBoardMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(unmarkedSnapshot)
+
+    render(<App />)
+
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledWith(pending)
+    })
+    expect(loadBoardMock).not.toHaveBeenCalled()
+    await settlePromises()
+    expect(readStoredBoard()).toEqual({ board: pending, pending: true })
+
+    window.dispatchEvent(new Event('online'))
+
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(2)
+      expect(readStoredBoard()).toEqual({ board: pending, pending: false })
+    })
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+  })
+
+  it('retries pending saves when the app becomes visible or online', async (): Promise<void> => {
+    const pending = snapshotWithFirstCell('excluded')
+    storeBoard(pending, true)
+    saveBoardMock
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(unmarkedSnapshot)
+    const visibilityState = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+
+    render(<App />)
+
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(1)
+    })
+    await settlePromises()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(saveBoardMock).toHaveBeenCalledTimes(1)
+
+    visibilityState.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(2)
+    })
+    await settlePromises()
+
+    window.dispatchEvent(new Event('online'))
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(3)
+      expect(readStoredBoard()).toEqual({ board: pending, pending: false })
+    })
+  })
+
+  it('queues newer edits while a save is in flight', async (): Promise<void> => {
+    const user = userEvent.setup()
+    let resolveSave: ((board: BoardSnapshot) => void) | undefined
+    const firstSave = new Promise<BoardSnapshot>((resolve) => {
+      resolveSave = resolve
+    })
+    saveBoardMock.mockReturnValueOnce(firstSave).mockResolvedValue(unmarkedSnapshot)
+
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }))
+    expect(saveBoardMock).toHaveBeenCalledWith(snapshotWithFirstCell('excluded'))
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }))
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(saveBoardMock).toHaveBeenCalledTimes(1)
+    expect(readStoredBoard()).toEqual({ board: snapshotWithFirstCell('unmarked'), pending: true })
+
+    await act(async (): Promise<void> => {
+      resolveSave?.(unmarkedSnapshot)
+      await firstSave
+    })
+
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(2)
+      expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
+      expect(readStoredBoard()).toEqual({
+        board: snapshotWithFirstCell('unmarked'),
+        pending: false,
+      })
+    })
+  })
+
+  it('ignores a server load that resolves after unmount', async (): Promise<void> => {
+    let resolveLoad: ((board: BoardSnapshot) => void) | undefined
+    const pendingLoad = new Promise<BoardSnapshot>((resolve) => {
+      resolveLoad = resolve
+    })
+    loadBoardMock.mockReturnValue(pendingLoad)
+
+    const { unmount } = render(<App />)
+    unmount()
+    resolveLoad?.(snapshotWithFirstCell('occupied'))
+    await act(async (): Promise<void> => {
+      await pendingLoad
     })
   })
 

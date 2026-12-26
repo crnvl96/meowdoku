@@ -1,4 +1,7 @@
 .cell {
+  --cell-fill: var(--cell-region-color, var(--color-surface));
+
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
@@ -6,12 +9,41 @@
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--cell-region-color, var(--color-surface));
+  background-color: var(--cell-fill);
   color: var(--color-text);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.cell::after {
+  position: absolute;
+  inset: 0;
+  border: 0 solid var(--color-border);
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+.cell[data-region-bottom='true']::after {
+  border-bottom-width: 0.125rem;
+}
+
+.cell[data-region-left='true']::after {
+  border-left-width: 0.125rem;
+}
+
+.cell[data-region-right='true']::after {
+  border-right-width: 0.125rem;
+}
+
+.cell[data-region-top='true']::after {
+  border-top-width: 0.125rem;
 }
 
 button.cell {
@@ -21,6 +53,26 @@ button.cell {
   cursor: pointer;
 }
 
+@media (hover: hover) {
+  button.cell:hover {
+    --cell-fill: color-mix(
+      in srgb,
+      var(--cell-region-color, var(--color-surface)) 88%,
+      var(--color-text)
+    );
+    border-color: var(--color-text);
+  }
+}
+
+button.cell:active {
+  --cell-fill: color-mix(
+    in srgb,
+    var(--cell-region-color, var(--color-surface)) 80%,
+    var(--color-text)
+  );
+  border-color: var(--color-text);
+}
+
 .cell[data-invalid='true'] {
   box-shadow: inset 0 0 0 0.25rem var(--palette-black);
 }
@@ -28,6 +80,27 @@ button.cell {
 button.cell:focus-visible {
   outline: 2px solid var(--color-text);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cell {
+    transition-property: background-color, border-color, scale;
+  }
+
+  button.cell:active {
+    scale: 0.97;
+  }
+}
+
+@media (forced-colors: active) {
+  .cell[data-invalid='true'] {
+    border-color: CanvasText;
+    border-width: 0.25rem;
+  }
+
+  button.cell:focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 .circle {

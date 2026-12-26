@@ -26,7 +26,7 @@ describe('Board', (): void => {
         invalidCells={new Set([1])}
         onCellDoublePress={onCellDoublePress}
         onCellPress={onCellPress}
-        regions={[0, 1, 1, 0]}
+        regions={[0, 0, 1, 1]}
       />,
     )
 
@@ -38,15 +38,31 @@ describe('Board', (): void => {
       name: 'Row 1, column 2: cell with a cat, breaks a rule',
     })
     expect(occupiedCell).toHaveAttribute('data-invalid', 'true')
-    expect(occupiedCell).toHaveAttribute('data-region', '1')
-    expect(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })).toHaveAttribute(
-      'data-invalid',
-      'false',
-    )
-    expect(screen.getByRole('button', { name: 'Row 2, column 1: excluded cell' })).toHaveAttribute(
-      'data-region',
-      '1',
-    )
+    expect(occupiedCell).toHaveAttribute('data-region', '0')
+    expect(occupiedCell).toHaveAttribute('data-region-top', 'true')
+    expect(occupiedCell).toHaveAttribute('data-region-right', 'true')
+    expect(occupiedCell).toHaveAttribute('data-region-bottom', 'true')
+    expect(occupiedCell).toHaveAttribute('data-region-left', 'false')
+
+    const topLeftCell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })
+    expect(topLeftCell).toHaveAttribute('data-invalid', 'false')
+    expect(topLeftCell).toHaveAttribute('data-region-top', 'true')
+    expect(topLeftCell).toHaveAttribute('data-region-left', 'true')
+    expect(topLeftCell).toHaveAttribute('data-region-right', 'false')
+    expect(topLeftCell).toHaveAttribute('data-region-bottom', 'true')
+
+    const excludedCell = screen.getByRole('button', { name: 'Row 2, column 1: excluded cell' })
+    expect(excludedCell).toHaveAttribute('data-region', '1')
+    expect(excludedCell).toHaveAttribute('data-region-top', 'true')
+    expect(excludedCell).toHaveAttribute('data-region-left', 'true')
+    expect(excludedCell).toHaveAttribute('data-region-right', 'false')
+    expect(excludedCell).toHaveAttribute('data-region-bottom', 'true')
+
+    const bottomRightCell = screen.getByRole('button', { name: 'Row 2, column 2: unmarked cell' })
+    expect(bottomRightCell).toHaveAttribute('data-region-top', 'true')
+    expect(bottomRightCell).toHaveAttribute('data-region-left', 'false')
+    expect(bottomRightCell).toHaveAttribute('data-region-right', 'true')
+    expect(bottomRightCell).toHaveAttribute('data-region-bottom', 'true')
 
     await user.click(occupiedCell)
     expect(onCellPress).toHaveBeenCalledWith(1)

@@ -2,4 +2,12 @@
   display: grid;
   place-items: center;
   gap: var(--space-4);
+  width: min(100%, 28rem, calc(100vh - 7rem));
+  width: min(100%, 28rem, calc(100dvh - 7rem));
+}
+
+@media (max-height: 34rem) {
+  .play {
+    gap: 0.5rem;
+  }
 }

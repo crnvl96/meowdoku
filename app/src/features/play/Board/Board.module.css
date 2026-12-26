@@ -1,5 +1,5 @@
 .board {
   display: grid;
   gap: var(--space-4);
-  width: min(90vw, 28rem);
+  width: 100%;
 }
