@@ -4,7 +4,9 @@ This repository relies on deterministic verification: work is complete only when
 
 ## Canonical commands
 
-Run from the repository root:
+Run from the repository root.
+
+### API
 
 - `make -C api check` — required deterministic verification gate. It checks module hygiene, build, `go vet`, golangci-lint config, formatting, lint, and tests with `-count=1`.
 - `make -C api fix` — applies safe automatic fixes (`go mod tidy`, `go fix`, `golangci-lint fmt`, `golangci-lint run --fix`). Review the diff and rerun `make -C api check`.
@@ -12,10 +14,20 @@ Run from the repository root:
 - `make -C api test-shuffle` — runs tests in randomized order and prints the seed for replay.
 - `make -C api vuln` — runs `govulncheck` against the live vulnerability database. Advisory; scheduled in CI and not part of the deterministic `check` gate.
 
+### App
+
+- `make -C app check` — required deterministic verification gate. It verifies the frozen pnpm lockfile, strict `tsc -b`, `oxlint --deny-warnings` with `@nkzw/oxlint-config` and type-aware `tsrs`, `oxfmt --check`, Vitest coverage thresholds, and the production build.
+- `make -C app e2e` — builds and runs the `agent-browser` verification harness (including its axe accessibility audit). Required for UI or flow changes; install the browser once locally with `cd app && pnpm exec agent-browser install` if system Chrome is unavailable.
+- `make -C app fix` — applies `oxfmt` and `oxlint --fix`. Review the diff and rerun `make -C app check`.
+- `make -C app test-coverage` — unit and component tests with coverage thresholds.
+- `make -C app audit` — runs `pnpm audit --audit-level high`. Advisory; scheduled in CI and not part of the deterministic `check` gate.
+
 ## Rules
 
-- Run `make -C api check` before declaring work complete. It must pass on a clean checkout in CI as well.
-- Do not edit, skip, or weaken tests, linter rules, or build configuration just to make a check pass. Fix the root cause or report the blocker.
-- Add a regression test for every bug fix, and keep tests hermetic: no real network, wall clock, or unseeded randomness. Use `httptest`, `testing/synctest`, fakes, and injected clocks.
-- Use the pinned toolchain and tools: Go 1.27.5 via `.mise.toml`, and tools from `api/go.mod` via `go tool ...`. Do not install unpinned tool versions or use `@latest`.
-- Do not commit built binaries; `api/bin/` is git-ignored.
+- Run `make -C api check` and `make -C app check` before declaring work complete. They must pass on a clean checkout in CI as well. Run `make -C app e2e` for UI or flow changes.
+- Do not edit, skip, or weaken tests, linter rules, formatter settings, tsconfig strictness, or build configuration just to make a check pass. Fix the root cause or report the blocker.
+- Add a regression test for every bug fix, and keep tests hermetic: no real network, wall clock, or unseeded randomness. Use `httptest`, `testing/synctest`, fakes, and injected clocks on the API; use Vitest, React Testing Library, and `agent-browser` with deterministic fixtures and pinned config on the app.
+- Use `agent-browser` for browser automation and UI verification. Its project config is `app/e2e/agent-browser.json`; from `app/`, load the core agent guide with `pnpm exec agent-browser skills get core` before exploratory use.
+- Use the pinned toolchain and tools: Go 1.27.5, Node 26.15.0, and pnpm 12.31.0 via `.mise.toml`, with Go tools from `api/go.mod` via `go tool ...` and frontend tools from `app/package.json`. Do not install unpinned tool versions or use `@latest`.
+- Keep frontend styling in CSS Modules with design tokens as CSS custom properties.
+- Do not commit built binaries or generated build/test output; `api/bin/`, `app/dist/`, and test reports are git-ignored.

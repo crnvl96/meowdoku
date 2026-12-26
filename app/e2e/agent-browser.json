@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-browser.dev/schema.json",
+  "json": true,
+  "headed": false,
+  "hideScrollbars": true,
+  "idleTimeout": "5m",
+  "noWebmcp": true,
+  "allowedDomains": ["127.0.0.1"],
+  "args": "--no-sandbox,--disable-gpu"
+}
