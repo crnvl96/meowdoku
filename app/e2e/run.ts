@@ -54,6 +54,10 @@ const localRequire = createRequire(import.meta.url)
 const agentBrowserLauncher = localRequire.resolve('agent-browser/bin/agent-browser.js')
 const vitePackagePath = localRequire.resolve('vite/package.json')
 
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function isEnvelope(value: unknown): value is Envelope {
   return (
     typeof value === 'object' &&
@@ -353,6 +357,50 @@ try {
   const taglineElement = agentBrowser('tagline text', ['get', 'text', 'p'], isTextResult)
   expectEqual(taglineElement.text, tagline, 'tagline text')
   console.log('✓ tagline renders with expected text')
+
+  const unmarked = agentBrowser(
+    'unmarked cell',
+    ['is', 'visible', 'button[aria-label="Unmarked cell"]'],
+    isVisibleResult,
+  )
+  expectEqual(unmarked.visible, true, 'unmarked cell visibility')
+
+  agentBrowser(
+    'click unmarked cell',
+    ['find', 'role', 'button', 'click', '--name', 'Unmarked cell'],
+    isObject,
+  )
+  const excluded = agentBrowser(
+    'excluded cell',
+    ['is', 'visible', 'button[aria-label="Excluded cell"]'],
+    isVisibleResult,
+  )
+  expectEqual(excluded.visible, true, 'excluded cell visibility')
+
+  agentBrowser(
+    'click excluded cell',
+    ['find', 'role', 'button', 'click', '--name', 'Excluded cell'],
+    isObject,
+  )
+  const occupied = agentBrowser(
+    'occupied cell',
+    ['is', 'visible', 'button[aria-label="Cell with a cat"]'],
+    isVisibleResult,
+  )
+  expectEqual(occupied.visible, true, 'occupied cell visibility')
+
+  agentBrowser(
+    'click occupied cell',
+    ['find', 'role', 'button', 'click', '--name', 'Cell with a cat'],
+    isObject,
+  )
+  const cycledBack = agentBrowser(
+    'cycled cell',
+    ['is', 'visible', 'button[aria-label="Unmarked cell"]'],
+    isVisibleResult,
+  )
+  expectEqual(cycledBack.visible, true, 'cell cycling back to unmarked')
+  console.log('✓ single cell cycles empty -> X -> cat -> empty')
 
   const pageErrors = agentBrowser('page errors', ['errors'], isErrorsResult)
   if (pageErrors.errors.length > 0) {
