@@ -2,7 +2,7 @@
 
 A cozy cat logic puzzle: **one cat per row, column, and region, with no two cats touching — even diagonally.** The project is a Go REST API backed by SQLite and a React + Vite frontend, built as an installable PWA for iOS Home Screen use.
 
-The current playable slice is an 8×8 board with colored regions. Tap or click a cell to toggle it between clear and X; slide your finger or mouse across cells to toggle marks along the way without touching cats; double-tap or double-click places or removes a cat. The app evaluates all game rules locally for immediate violation and solved feedback, keeps a local copy of the board for offline play, and syncs snapshots through the API so progress survives reloads, server restarts, and coming back online.
+The current playable slice is an 8×8 board with procedurally generated, connected colored regions and a unique solution. Tap or click a cell to toggle it between clear and X; slide your finger or mouse across cells to toggle marks along the way without touching cats; double-tap or double-click places or removes a cat. The app evaluates all game rules locally for immediate violation and solved feedback, keeps a local copy of the board for offline play, and syncs snapshots through the API so progress survives reloads, server restarts, and coming back online.
 
 ## Architecture
 
@@ -66,6 +66,7 @@ E2E requires a Docker-compatible container runtime.
 - [Rules](docs/rules.md) — how to play: goal, marks, and controls
 - [Architecture](docs/architecture.md) — current app, PWA, and server responsibilities and data flow
 - [Entities](docs/entities.md) — domain model and persistence
+- [Puzzle generation](docs/puzzle-generation.md) — unique-solution procedural board generation
 - [State machines](docs/state-machines.md) — explicit cell, session-sync, gesture, and game-status state machines
 - [Development guide](DEVELOPMENT.md) — Docker/local workflow, project layout, sqlc changes, verification, and coding notes
 - [API README](api/README.md) — API development, configuration, SQL generation, verification

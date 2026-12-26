@@ -16,7 +16,7 @@ flowchart LR
 
 The app is responsible for the game experience:
 
-- **Owns puzzle and board setup.** `createBoard(8)` creates the initial unmarked board, the factory validates sizes from 4 to 9, and the local puzzle regions are generated from the current board size with `createPuzzle(board.size)`.
+- **Owns puzzle and board setup.** `createBoard(8)` creates the initial unmarked board, the factory validates sizes from 4 to 9, and `createPuzzle(board.size)` procedurally generates connected regions with exactly one solution for the current board size. The generated puzzle is cached locally so reloads keep the same regions.
 - **Runs the play session.** Tap or click a cell to toggle between `clear` and `X`; press and slide across cells to toggle each newly crossed cell between clear and X without touching cats; double-tap or double-click places or removes a cat. Touch double-taps and slides are recognized directly from pointer events for iOS Safari, and keyboard controls are available as well.
 - **Evaluates rules locally.** `evaluateBoard` runs once per board state and drives violation highlighting, status messages, progress, and the solved state immediately.
 - **Renders feedback.** `Board`, `Cell`, and `GameStatus` display regions, marks, violations, progress, and the solved state.

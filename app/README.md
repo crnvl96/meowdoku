@@ -63,11 +63,12 @@ Additional targets:
 ## Source layout
 
 - `src/api/` — typed HTTP client for loading and saving board snapshots.
-- `src/game/` — pure game domain: cells, board snapshot schema/parsing and grid geometry, puzzle factory, rules.
+- `src/game/` — pure game domain: cells, board snapshot schema/parsing and grid geometry, procedural puzzle generation and solver, rules.
 - `src/features/play/` — gameplay feature:
   - `PlayScreen.tsx` — feature container composing the board and status.
-  - `useGameSession.ts` — stateful session hook for initial board state, puzzle derivation, loading, local persistence, save queue/retry, and cell presses.
+  - `useGameSession.ts` — stateful session hook for initial board state, puzzle loading/generation, loading, local persistence, save queue/retry, and cell presses.
   - `boardStorage.ts` — validated `localStorage` cache for the board snapshot + pending flag.
+  - `puzzleStorage.ts` — validated `localStorage` cache for the generated puzzle regions.
   - `gameFeedback.ts` — pure derived state for violations, invalid cells, and status messages.
   - `Board/`, `Cell/`, `GameStatus/` — presentational components with colocated CSS Modules and tests. `Board` renders the grid and delegates input to `useBoardGestures.ts`, which coordinates slide, touch double-tap, and click/double-click activation; `Cell` renders marks and handles the Shift keyboard shortcut.
 - `src/styles/` — shared design tokens and global base styles.

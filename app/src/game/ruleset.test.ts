@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import type { BoardSnapshot } from './board'
 import type { Puzzle } from './factory'
-import { createBoard, createPuzzle } from './factory'
+import { createBoard } from './factory'
 import { evaluateBoard } from './ruleset'
 
 const size = 4
-const puzzle = createPuzzle(size)
+const puzzle: Puzzle = {
+  regions: [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3],
+  size,
+}
 const invalidEvaluation = { occupiedCount: 0, solved: false, violations: [] }
 
 function boardWithCats(

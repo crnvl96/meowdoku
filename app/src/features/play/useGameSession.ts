@@ -9,6 +9,7 @@ import { BOARD_SIZE, createBoard, createPuzzle } from '../../game/factory'
 import { readStoredBoard, storeBoard } from './boardStorage'
 import type { GameFeedback } from './gameFeedback'
 import { getGameFeedback } from './gameFeedback'
+import { readStoredPuzzle, storePuzzle } from './puzzleStorage'
 import type { SessionCommand, SessionEvent, SessionState } from './sessionMachine'
 import { createSessionState, transitionSession } from './sessionMachine'
 
@@ -25,7 +26,13 @@ export function useGameSession(): GameSession {
   const [board, setBoard] = useState<BoardSnapshot>(
     () => storedBoard?.board ?? createBoard(BOARD_SIZE),
   )
-  const puzzle = useMemo(() => createPuzzle(board.size), [board.size])
+  const puzzle = useMemo(() => {
+    const storedPuzzle = readStoredPuzzle()
+    if (storedPuzzle !== null && storedPuzzle.size === board.size) {
+      return storedPuzzle
+    }
+    return createPuzzle(board.size)
+  }, [board.size])
   const boardRef = useRef(board)
   const sessionState = useRef<SessionState>(createSessionState(storedBoard))
   const dispatchRef = useRef<(event: SessionEvent) => void>(() => undefined)
@@ -94,6 +101,10 @@ export function useGameSession(): GameSession {
       mountedRef.current = false
     }
   }, [dispatch])
+
+  useEffect(() => {
+    storePuzzle(puzzle)
+  }, [puzzle])
 
   useEffect(() => {
     const retry = (): void => {

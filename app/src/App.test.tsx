@@ -6,8 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadBoard, saveBoard } from './api/board'
 import App from './App'
 import { readStoredBoard, storeBoard } from './features/play/boardStorage'
+import { readStoredPuzzle, storePuzzle } from './features/play/puzzleStorage'
 import type { BoardSnapshot } from './game/board'
 import type { Cell, CellState } from './game/cell'
+import { countPuzzleSolutions, createPuzzle, solvePuzzle } from './game/factory'
+import type { PuzzleSolution } from './game/puzzle'
 
 vi.mock('./api/board', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/board')>()
@@ -22,6 +25,8 @@ const loadBoardMock = vi.mocked(loadBoard)
 const saveBoardMock = vi.mocked(saveBoard)
 
 const boardSize = 8
+const testPuzzle = createPuzzle(boardSize, 1)
+const testSolution = solvePuzzle(testPuzzle, 2)[0] as PuzzleSolution
 const unmarkedCells: ReadonlyArray<Cell> = Array.from({ length: boardSize * boardSize }, () => ({
   state: 'unmarked',
 }))
@@ -67,8 +72,14 @@ function snapshotWithCats(
   return { cells, size: boardSize }
 }
 
+function snapshotWithSolution(): BoardSnapshot {
+  return snapshotWithCats(testSolution.map((column, row) => [row, column]))
+}
+
 beforeEach((): void => {
   window.localStorage.clear()
+  storePuzzle(testPuzzle)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
   loadBoardMock.mockReset()
   saveBoardMock.mockReset()
   loadBoardMock.mockResolvedValue(unmarkedSnapshot)
@@ -88,6 +99,25 @@ async function settlePromises(): Promise<void> {
 }
 
 describe('App', (): void => {
+  it('generates and stores a unique puzzle when none is cached', async (): Promise<void> => {
+    window.localStorage.clear()
+
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+
+    await waitFor(() => {
+      const storedPuzzle = readStoredPuzzle()
+      expect(storedPuzzle).not.toBeNull()
+      expect(storedPuzzle?.size).toBe(boardSize)
+      if (storedPuzzle !== null) {
+        expect(storedPuzzle.regions).toHaveLength(boardSize * boardSize)
+        expect(countPuzzleSolutions(storedPuzzle, 2)).toBe(1)
+      }
+    })
+  })
+
   it('renders an 8x8 board and an accessible page heading', async (): Promise<void> => {
     render(<App />)
 
@@ -320,14 +350,21 @@ describe('App', (): void => {
     const firstCell = screen.getByRole('button', {
       name: 'Row 1, column 1: unmarked cell',
     })
+    const firstRegion = testPuzzle.regions[0] as number
     expect(firstCell).toHaveAttribute('data-invalid', 'false')
-    expect(firstCell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-0)')
+    expect(firstCell.style.getPropertyValue('--cell-region-color')).toBe(
+      `var(--color-region-${String(firstRegion)})`,
+    )
 
-    const regionOneCell = screen.getByRole('button', {
-      name: 'Row 1, column 5: unmarked cell',
+    const otherIndex = testPuzzle.regions.findIndex((region) => region !== firstRegion)
+    expect(otherIndex).toBeGreaterThan(0)
+    const otherRow = Math.floor(otherIndex / boardSize) + 1
+    const otherColumn = (otherIndex % boardSize) + 1
+    const otherRegionCell = screen.getByRole('button', {
+      name: `Row ${String(otherRow)}, column ${String(otherColumn)}: unmarked cell`,
     })
-    expect(regionOneCell.style.getPropertyValue('--cell-region-color')).toBe(
-      'var(--color-region-1)',
+    expect(otherRegionCell.style.getPropertyValue('--cell-region-color')).toBe(
+      `var(--color-region-${String(testPuzzle.regions[otherIndex])})`,
     )
   })
 
@@ -342,8 +379,12 @@ describe('App', (): void => {
     await waitFor(() => {
       expect(screen.getAllByRole('button')).toHaveLength(25)
     })
-    const thirdCell = screen.getByRole('button', { name: 'Row 1, column 3: unmarked cell' })
-    expect(thirdCell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-0)')
+    const regionColors = new Set(
+      screen
+        .getAllByRole('button')
+        .map((cell) => cell.style.getPropertyValue('--cell-region-color')),
+    )
+    expect(regionColors.size).toBe(5)
   })
 
   it('shows violation feedback for cats that break a rule', async (): Promise<void> => {
@@ -412,18 +453,7 @@ describe('App', (): void => {
   })
 
   it('shows solved feedback for the puzzle solution', async (): Promise<void> => {
-    loadBoardMock.mockResolvedValue(
-      snapshotWithCats([
-        [0, 1],
-        [1, 5],
-        [2, 0],
-        [3, 4],
-        [4, 2],
-        [5, 6],
-        [6, 3],
-        [7, 7],
-      ]),
-    )
+    loadBoardMock.mockResolvedValue(snapshotWithSolution())
 
     render(<App />)
 
@@ -431,8 +461,9 @@ describe('App', (): void => {
       await screen.findByText('Puzzle solved! Every row, column, and region has one cat.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'solved')
+    const firstColumn = (testSolution[0] as number) + 1
     expect(
-      screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat' }),
+      screen.getByRole('button', { name: `Row 1, column ${String(firstColumn)}: cell with a cat` }),
     ).toHaveAttribute('data-invalid', 'false')
   })
 

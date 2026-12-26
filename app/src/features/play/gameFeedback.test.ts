@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BoardSnapshot } from '../../game/board'
-import { createBoard, createPuzzle } from '../../game/factory'
+import { createBoard } from '../../game/factory'
+import type { Puzzle } from '../../game/factory'
 import { GAME_STATUS_KINDS, getGameFeedback } from './gameFeedback'
 
-const puzzle = createPuzzle(4)
+const puzzle: Puzzle = {
+  regions: [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3],
+  size: 4,
+}
 const size = 4
 
 function boardWithCats(

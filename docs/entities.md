@@ -31,7 +31,9 @@ The board:
 A `Puzzle` is the local Meowdoku challenge definition, created by the app. It contains:
 
 - `size` — grid side length `N`
-- `regions` — `N²` region IDs in row-major order
+- `regions` — `N²` region IDs in row-major order, forming `N` orthogonally connected regions
+
+Puzzles are generated procedurally from a valid hidden cat placement. Regions grow around one solution cell each, then an exact solver counts solutions and boundary cells are repaired until exactly one solution remains. Generation is parameterized by board size and works across all supported sizes. See [Puzzle generation](puzzle-generation.md).
 
 ### Rules
 
@@ -54,11 +56,12 @@ The `Board` is always saved and loaded as a whole snapshot; cells are never pers
 
 ### App offline cache
 
-The app also keeps a browser-local copy of the latest `Board` snapshot in `localStorage` (`meowdoku.board.v1`) together with a `pending` flag:
+The app also keeps a browser-local copy of the latest `Board` snapshot in `localStorage` (`meowdoku.board.v1`) together with a `pending` flag, and caches the generated `Puzzle` in `localStorage` (`meowdoku.puzzle.v1`):
 
 - when a cell changes, the snapshot is cached immediately with `pending: true`;
 - a successful `PUT /api/board` for that same snapshot marks the cache `pending: false`;
 - on launch, a pending snapshot is restored and retried instead of being overwritten by an older server snapshot;
+- the puzzle cache restores the same regions across reloads and offline launches; a missing or invalid cache generates and stores a new unique puzzle;
 - the service worker caches the app shell, while board API requests always go to the network.
 
 The server's SQLite row remains the durable copy across devices/reinstalls; the browser cache is what keeps offline play immediate and restorable.
