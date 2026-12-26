@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -34,6 +34,20 @@ function snapshotWithFirstCell(state: CellState): BoardSnapshot {
     cells: unmarkedCells.map((cell, index) => (index === 0 ? { state } : cell)),
     size: 4,
   }
+}
+
+function snapshotWithStates(states: Readonly<Record<number, CellState>>): BoardSnapshot {
+  return {
+    cells: unmarkedCells.map((cell, index) => {
+      const state = states[index]
+      return state === undefined ? { ...cell } : { state }
+    }),
+    size: 4,
+  }
+}
+
+function getFirstRowCells(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
+  return screen.getAllByRole('button') as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]
 }
 
 function snapshotWithCats(
@@ -142,6 +156,123 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
+  })
+
+  it('slides across cells toggling clear and X while leaving cats untouched', async (): Promise<void> => {
+    const initial = snapshotWithStates({ 1: 'occupied', 2: 'excluded' })
+    loadBoardMock.mockResolvedValue(initial)
+    render(<App />)
+    await screen.findByRole('button', { name: 'Row 1, column 2: cell with a cat' })
+    const [first, second, third, fourth] = getFirstRowCells()
+    const mouse = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' }
+
+    fireEvent.pointerDown(first, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+
+    fireEvent.pointerMove(second, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat' }),
+    ).toBeInTheDocument()
+
+    fireEvent.pointerMove(third, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 3: unmarked cell' }),
+    ).toBeInTheDocument()
+
+    fireEvent.pointerMove(fourth, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 4: excluded cell' }),
+    ).toBeInTheDocument()
+
+    fireEvent.pointerMove(first, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+    fireEvent.pointerUp(fourth, mouse)
+
+    const afterForwardSlide = snapshotWithStates({
+      0: 'excluded',
+      1: 'occupied',
+      3: 'excluded',
+    })
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenLastCalledWith(afterForwardSlide)
+      expect(readStoredBoard()).toEqual({ board: afterForwardSlide, pending: false })
+    })
+    for (const [snapshot] of saveBoardMock.mock.calls) {
+      expect(snapshot.cells[1]).toEqual({ state: 'occupied' })
+    }
+
+    fireEvent.pointerDown(first, mouse)
+    fireEvent.pointerMove(second, mouse)
+    fireEvent.pointerMove(third, mouse)
+    fireEvent.pointerMove(fourth, mouse)
+    fireEvent.pointerUp(fourth, mouse)
+
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 3: excluded cell' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }),
+    ).toBeInTheDocument()
+
+    const afterReverseSlide = snapshotWithStates({ 1: 'occupied', 2: 'excluded' })
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenLastCalledWith(afterReverseSlide)
+      expect(readStoredBoard()).toEqual({ board: afterReverseSlide, pending: false })
+    })
+  })
+
+  it('slides marks with touch and does not treat a swipe as a double tap', async (): Promise<void> => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+    const [first, second] = getFirstRowCells()
+    const touch = { button: 0, isPrimary: true, pointerId: 2, pointerType: 'touch' }
+
+    fireEvent.pointerDown(first, touch)
+    fireEvent.pointerUp(first, touch)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+
+    now.mockReturnValue(1100)
+    fireEvent.pointerDown(first, touch)
+    fireEvent.pointerMove(second, touch)
+    fireEvent.pointerUp(second, touch)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: excluded cell' }),
+    ).toBeInTheDocument()
+
+    now.mockReturnValue(1200)
+    fireEvent.pointerDown(second, touch)
+    fireEvent.pointerUp(second, touch)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }),
+    ).toBeInTheDocument()
+
+    now.mockReturnValue(1300)
+    fireEvent.pointerDown(second, touch)
+    fireEvent.pointerUp(second, touch)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat' }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithStates({ 1: 'occupied' }))
+    })
   })
 
   it('places a cat and toggles marks with the keyboard', async (): Promise<void> => {

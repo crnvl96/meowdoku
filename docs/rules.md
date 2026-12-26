@@ -26,5 +26,6 @@ X marks are there to help you think; you can place them freely and clear them ag
 ## Controls
 
 - **Tap or click** a cell to toggle it between **clear** and **X**.
+- **Press and slide** your finger or mouse across cells to toggle every crossed cell: clear becomes **X**, **X** becomes clear, and cats stay put.
 - **Double-tap or double-click** a cell to place a cat. Double-tap or double-click a cell with a cat to clear it.
 - **Keyboard:** press <kbd>Tab</kbd> or <kbd>Shift</kbd>+<kbd>Tab</kbd> to move between cells, <kbd>Enter</kbd> or <kbd>Space</kbd> to toggle clear and X, and <kbd>Shift</kbd>+<kbd>Enter</kbd> or <kbd>Shift</kbd>+<kbd>Space</kbd> to place or remove a cat.

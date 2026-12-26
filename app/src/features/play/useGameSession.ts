@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { BoardSnapshot } from '../../api/board'
 import { loadBoard, saveBoard } from '../../api/board'
-import type { Cell, CellState } from '../../game/cell'
+import type { CellState } from '../../game/cell'
 import { toggleCat, toggleMark } from '../../game/cell'
 import type { Puzzle } from '../../game/factory'
 import { BOARD_SIZE, createBoard, createPuzzle } from '../../game/factory'
@@ -58,6 +58,7 @@ export function useGameSession(): GameSession {
   const [board, setBoard] = useState<BoardSnapshot>(
     () => storedBoard?.board ?? createBoard(puzzle.size),
   )
+  const boardRef = useRef(board)
   const hasLocalChanges = useRef(storedBoard?.pending ?? false)
   const pendingBoard = useRef<BoardSnapshot | undefined>(
     storedBoard?.pending === true ? storedBoard.board : undefined,
@@ -79,6 +80,7 @@ export function useGameSession(): GameSession {
           return
         }
         const snapshot: BoardSnapshot = { cells: loaded.cells, size: loaded.size }
+        boardRef.current = snapshot
         setBoard(snapshot)
         storeBoard(snapshot, false)
       })
@@ -107,34 +109,56 @@ export function useGameSession(): GameSession {
     }
   }, [flush])
 
-  const persist = (snapshot: BoardSnapshot): void => {
-    pendingBoard.current = snapshot
-    flush()
-  }
+  const persist = useCallback(
+    (snapshot: BoardSnapshot): void => {
+      pendingBoard.current = snapshot
+      flush()
+    },
+    [flush],
+  )
 
-  const updateCell = (index: number, transition: (state: CellState) => CellState): void => {
-    const cell = board.cells[index] as Cell
-    const nextState = transition(cell.state)
-    if (nextState === cell.state) {
-      return
-    }
-    hasLocalChanges.current = true
-    const cells = board.cells.map((currentCell, cellIndex) =>
-      cellIndex === index ? { state: nextState } : currentCell,
-    )
-    const nextBoard: BoardSnapshot = { cells, size: board.size }
-    storeBoard(nextBoard, true)
-    setBoard(nextBoard)
-    persist(nextBoard)
-  }
+  const updateCells = useCallback(
+    (indices: ReadonlyArray<number>, transition: (state: CellState) => CellState): void => {
+      const currentBoard = boardRef.current
+      const targetIndices = new Set(indices)
+      let changed = false
+      const cells = currentBoard.cells.map((currentCell, cellIndex) => {
+        if (!targetIndices.has(cellIndex)) {
+          return currentCell
+        }
+        const nextState = transition(currentCell.state)
+        if (nextState === currentCell.state) {
+          return currentCell
+        }
+        changed = true
+        return { state: nextState }
+      })
+      if (!changed) {
+        return
+      }
+      hasLocalChanges.current = true
+      const nextBoard: BoardSnapshot = { cells, size: currentBoard.size }
+      storeBoard(nextBoard, true)
+      boardRef.current = nextBoard
+      setBoard(nextBoard)
+      persist(nextBoard)
+    },
+    [persist],
+  )
 
-  const pressCell = (index: number): void => {
-    updateCell(index, toggleMark)
-  }
+  const pressCell = useCallback(
+    (index: number): void => {
+      updateCells([index], toggleMark)
+    },
+    [updateCells],
+  )
 
-  const doublePressCell = (index: number): void => {
-    updateCell(index, toggleCat)
-  }
+  const doublePressCell = useCallback(
+    (index: number): void => {
+      updateCells([index], toggleCat)
+    },
+    [updateCells],
+  )
 
   return {
     board,

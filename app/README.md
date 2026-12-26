@@ -32,7 +32,7 @@ Vite proxies `/api` to `http://127.0.0.1:8080`; override the target with `MEOWDO
 - The service worker serves navigations network-first with the cached `index.html` fallback, serves built static assets cache-first, and bypasses `/api/` so board snapshots are never served stale.
 - `src/main.tsx` registers `/sw.js` with `updateViaCache: 'none'` in production and requests persistent storage when available.
 - `src/features/play/boardStorage.ts` caches the latest board snapshot and pending-sync flag in `localStorage`. `useGameSession` restores it, retries pending saves on `online` and `visibilitychange`, and queues rapid edits in order.
-- Touch double-taps are detected via pointer events in `Cell.tsx` so placing/removing cats does not depend on native iOS Safari `dblclick` behavior; mouse double-clicks and keyboard controls continue to work.
+- `Board.tsx` owns pointer gestures: pressing a cell toggles it, sliding across cells toggles each newly crossed cell between clear and X without touching cats, and touch double-taps are detected from pointer events so placing/removing cats does not depend on native iOS Safari `dblclick` behavior. Mouse double-clicks and keyboard controls continue to work. Cells use `touch-action: none` so touch drags mark cells instead of scrolling.
 
 When deploying the production build, serve `sw.js` with `Cache-Control: no-cache` so browsers pick up new service worker versions promptly. Use HTTPS (or localhost during development) because service workers require a secure context.
 
@@ -69,7 +69,7 @@ Additional targets:
   - `useGameSession.ts` — stateful session hook for puzzle setup, loading, local persistence, save queue/retry, and cell presses.
   - `boardStorage.ts` — validated `localStorage` cache for the board snapshot + pending flag.
   - `gameFeedback.ts` — pure derived state for violations, invalid cells, and status messages.
-  - `Board/`, `Cell/`, `GameStatus/` — presentational components with colocated CSS Modules and tests.
+  - `Board/`, `Cell/`, `GameStatus/` — presentational components with colocated CSS Modules and tests. `Board` coordinates pointer gestures (slide, touch double-tap) and delegated click/double-click activation; `Cell` renders marks and handles the Shift keyboard shortcut.
 - `src/styles/` — shared design tokens and global base styles.
 - `src/App.tsx` — thin application shell and composition root.
 - `src/main.tsx` — root render, service worker registration, persistent storage request.

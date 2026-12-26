@@ -35,6 +35,11 @@ type EvalResult = {
   readonly result: unknown
 }
 
+type CellCenter = {
+  readonly x: number
+  readonly y: number
+}
+
 type PwaManifest = {
   readonly background_color?: unknown
   readonly display?: unknown
@@ -272,19 +277,98 @@ function touchDoubleTapCell(labelPrefix: string): void {
     if (!(cell instanceof HTMLElement)) {
       throw new Error('cell not found')
     }
+    const rect = cell.getBoundingClientRect()
+    const eventInit = {
+      bubbles: true,
+      button: 0,
+      cancelable: true,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+      isPrimary: true,
+      pointerId: 17,
+      pointerType: 'touch',
+    }
     for (let index = 0; index < 2; index += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50))
-      cell.dispatchEvent(
-        new PointerEvent('pointerup', {
-          bubbles: true,
-          isPrimary: true,
-          pointerType: 'touch',
-        }),
-      )
+      cell.dispatchEvent(new PointerEvent('pointerdown', eventInit))
+      cell.dispatchEvent(new PointerEvent('pointerup', eventInit))
     }
     return { ok: true }
   })()`
   agentBrowser(`touch double tap ${labelPrefix}`, ['eval', script], isObject)
+}
+
+function getCellCenter(index: number): CellCenter {
+  const script = `(() => {
+    const cell = document.querySelector('button[data-cell-index="${String(index)}"]')
+    if (!(cell instanceof HTMLElement)) {
+      throw new Error('cell not found')
+    }
+    const rect = cell.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  })()`
+  const { result } = agentBrowser(`center of cell ${String(index)}`, ['eval', script], isEvalResult)
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('x' in result) ||
+    typeof result.x !== 'number' ||
+    !('y' in result) ||
+    typeof result.y !== 'number'
+  ) {
+    throw new Error(`Unexpected center for cell ${String(index)}: ${JSON.stringify(result)}`)
+  }
+  return { x: result.x, y: result.y }
+}
+
+function mouseSlideCells(fromIndex: number, toIndex: number): void {
+  const from = getCellCenter(fromIndex)
+  const to = getCellCenter(toIndex)
+  agentBrowser('move to slide start', ['mouse', 'move', String(from.x), String(from.y)], isObject)
+  agentBrowser('pointer down for slide', ['mouse', 'down', 'left'], isObject)
+  agentBrowser(
+    'slide pointer across cells',
+    ['mouse', 'move', String(to.x), String(to.y), '--duration', '120', '--steps', '12'],
+    isObject,
+  )
+  agentBrowser('pointer up after slide', ['mouse', 'up', 'left'], isObject)
+}
+
+function touchSlideCells(fromIndex: number, toIndex: number): void {
+  const script = `(async () => {
+    const from = document.querySelector('button[data-cell-index="${String(fromIndex)}"]')
+    const to = document.querySelector('button[data-cell-index="${String(toIndex)}"]')
+    if (!(from instanceof HTMLElement) || !(to instanceof HTMLElement)) {
+      throw new Error('cell not found')
+    }
+    const fromRect = from.getBoundingClientRect()
+    const toRect = to.getBoundingClientRect()
+    const startX = fromRect.left + fromRect.width / 2
+    const startY = fromRect.top + fromRect.height / 2
+    const endX = toRect.left + toRect.width / 2
+    const endY = toRect.top + toRect.height / 2
+    const eventInit = {
+      bubbles: true,
+      button: 0,
+      cancelable: true,
+      isPrimary: true,
+      pointerId: 29,
+      pointerType: 'touch',
+    }
+    from.dispatchEvent(
+      new PointerEvent('pointerdown', { ...eventInit, clientX: startX, clientY: startY }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { ...eventInit, clientX: endX, clientY: endY }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    to.dispatchEvent(
+      new PointerEvent('pointerup', { ...eventInit, clientX: endX, clientY: endY }),
+    )
+    return { ok: true }
+  })()`
+  agentBrowser(`touch slide ${String(fromIndex)} to ${String(toIndex)}`, ['eval', script], isObject)
 }
 
 function setOffline(offline: boolean): void {
@@ -603,6 +687,10 @@ function boardStatesWith(index: number, state: string): ReadonlyArray<string> {
   return emptyBoardStates.map((value, cellIndex) => (cellIndex === index ? state : value))
 }
 
+function boardStatesWithStates(states: Readonly<Record<number, string>>): ReadonlyArray<string> {
+  return emptyBoardStates.map((value, cellIndex) => states[cellIndex] ?? value)
+}
+
 async function waitForBoardState(
   apiBaseUrl: string,
   expectedStates: ReadonlyArray<string>,
@@ -740,6 +828,66 @@ try {
   waitForCell(`${firstCell}: unmarked cell`)
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'touch cat removal save')
   console.log('✓ touch double tap removes a cat')
+
+  doubleClickCell('Row 1, column 2')
+  waitForCell('Row 1, column 2: cell with a cat')
+  await waitForBoardState(apiBaseUrl, boardStatesWith(1, 'occupied'), 'slide setup cat save')
+
+  agentBrowser(
+    'mark row 1 column 3 excluded',
+    ['find', 'role', 'button', 'click', '--name', 'Row 1, column 3: unmarked cell'],
+    isObject,
+  )
+  waitForCell('Row 1, column 3: excluded cell')
+  await waitForBoardState(
+    apiBaseUrl,
+    boardStatesWithStates({ 1: 'occupied', 2: 'excluded' }),
+    'slide setup mark save',
+  )
+
+  mouseSlideCells(0, 3)
+  waitForCell('Row 1, column 1: excluded cell')
+  waitForCell('Row 1, column 2: cell with a cat')
+  waitForCell('Row 1, column 3: unmarked cell')
+  waitForCell('Row 1, column 4: excluded cell')
+  await waitForBoardState(
+    apiBaseUrl,
+    boardStatesWithStates({ 0: 'excluded', 1: 'occupied', 3: 'excluded' }),
+    'mouse slide save',
+  )
+  console.log('✓ mouse slide toggles empty and X cells while leaving cats untouched')
+
+  agentBrowser(
+    'clear first slide mark',
+    ['find', 'role', 'button', 'click', '--name', 'Row 1, column 1: excluded cell'],
+    isObject,
+  )
+  waitForCell('Row 1, column 1: unmarked cell')
+  doubleClickCell('Row 1, column 2')
+  waitForCell('Row 1, column 2: unmarked cell')
+  agentBrowser(
+    'clear fourth slide mark',
+    ['find', 'role', 'button', 'click', '--name', 'Row 1, column 4: excluded cell'],
+    isObject,
+  )
+  waitForCell('Row 1, column 4: unmarked cell')
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'slide cleanup save')
+
+  touchSlideCells(4, 7)
+  waitForCell('Row 2, column 1: excluded cell')
+  waitForCell('Row 2, column 4: excluded cell')
+  await waitForBoardState(
+    apiBaseUrl,
+    boardStatesWithStates({ 4: 'excluded', 5: 'excluded', 6: 'excluded', 7: 'excluded' }),
+    'touch slide save',
+  )
+  console.log('✓ touch slide toggles every crossed empty cell to X')
+
+  touchSlideCells(4, 7)
+  waitForCell('Row 2, column 1: unmarked cell')
+  waitForCell('Row 2, column 4: unmarked cell')
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'touch slide clear save')
+  console.log('✓ touch slide toggles every crossed X back to empty')
 
   await waitForControlledServiceWorker()
   console.log('✓ service worker is active and controlling the app')

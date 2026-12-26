@@ -56,7 +56,7 @@ sequenceDiagram
     end
 
     loop While playing
-        Player->>App: Single or double press, double-tap, or keyboard action
+        Player->>App: Tap, slide, double-tap, double-click, or keyboard action
         App->>App: Update local board
         App->>App: Evaluate rules locally
         App-->>Player: Immediate violation/solved feedback

@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { BoardSnapshot } from '../../../game/factory'
 import { Board } from './Board'
@@ -15,20 +15,53 @@ const board: BoardSnapshot = {
   size: 2,
 }
 
+const mousePointer = {
+  button: 0,
+  isPrimary: true,
+  pointerId: 1,
+  pointerType: 'mouse',
+}
+
+const touchPointer = {
+  button: 0,
+  isPrimary: true,
+  pointerId: 1,
+  pointerType: 'touch',
+}
+
+function getCells(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
+  return screen.getAllByRole('button') as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]
+}
+
+type RenderBoardResult = {
+  readonly onCellDoublePress: ReturnType<typeof vi.fn>
+  readonly onCellPress: ReturnType<typeof vi.fn>
+}
+
+function renderBoard(): RenderBoardResult {
+  const onCellDoublePress = vi.fn()
+  const onCellPress = vi.fn()
+  render(
+    <Board
+      board={board}
+      invalidCells={new Set([1])}
+      onCellDoublePress={onCellDoublePress}
+      onCellPress={onCellPress}
+      regions={[0, 0, 1, 1]}
+    />,
+  )
+  return { onCellDoublePress, onCellPress }
+}
+
+afterEach((): void => {
+  Reflect.deleteProperty(document, 'elementFromPoint')
+  vi.restoreAllMocks()
+})
+
 describe('Board', (): void => {
   it('renders sized cells with regions and invalid markers', async (): Promise<void> => {
     const user = userEvent.setup()
-    const onCellDoublePress = vi.fn()
-    const onCellPress = vi.fn()
-    render(
-      <Board
-        board={board}
-        invalidCells={new Set([1])}
-        onCellDoublePress={onCellDoublePress}
-        onCellPress={onCellPress}
-        regions={[0, 0, 1, 1]}
-      />,
-    )
+    const { onCellDoublePress, onCellPress } = renderBoard()
 
     const group = screen.getByRole('group', { name: 'Meowdoku board' })
     expect(group.style.gridTemplateColumns).toBe('repeat(2, minmax(0px, 1fr))')
@@ -65,9 +98,206 @@ describe('Board', (): void => {
     expect(bottomRightCell).toHaveAttribute('data-region-bottom', 'true')
 
     await user.click(occupiedCell)
+    expect(onCellPress).toHaveBeenCalledTimes(1)
     expect(onCellPress).toHaveBeenCalledWith(1)
 
     await user.dblClick(occupiedCell)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(1)
     expect(onCellDoublePress).toHaveBeenCalledWith(1)
+  })
+
+  it('toggles each newly visited cell once while a pointer slides', (): void => {
+    const { onCellPress } = renderBoard()
+    const cells = getCells()
+
+    fireEvent.pointerDown(cells[0], mousePointer)
+    expect(onCellPress).toHaveBeenCalledTimes(1)
+    expect(onCellPress).toHaveBeenLastCalledWith(0)
+
+    fireEvent.pointerMove(cells[1], mousePointer)
+    expect(onCellPress).toHaveBeenCalledTimes(2)
+    expect(onCellPress).toHaveBeenLastCalledWith(1)
+
+    fireEvent.pointerMove(cells[1], mousePointer)
+    expect(onCellPress).toHaveBeenCalledTimes(2)
+
+    fireEvent.pointerMove(cells[2], mousePointer)
+    fireEvent.pointerMove(cells[3], mousePointer)
+    fireEvent.pointerMove(cells[0], mousePointer)
+    expect(onCellPress.mock.calls).toEqual([[0], [1], [2], [3]])
+
+    fireEvent.pointerUp(cells[3], mousePointer)
+    fireEvent.pointerMove(cells[0], mousePointer)
+    expect(onCellPress).toHaveBeenCalledTimes(4)
+  })
+
+  it('ignores secondary pointers, non-primary buttons, mismatched pointer ids, and cancelled gestures', (): void => {
+    const { onCellPress } = renderBoard()
+    const cells = getCells()
+    const group = screen.getByRole('group', { name: 'Meowdoku board' })
+
+    fireEvent.pointerDown(cells[0], { ...mousePointer, isPrimary: false })
+    fireEvent.pointerDown(cells[0], { ...mousePointer, button: 2 })
+    fireEvent.pointerDown(group, mousePointer)
+    fireEvent.pointerMove(cells[1], mousePointer)
+    expect(onCellPress).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(cells[0], mousePointer)
+    fireEvent.pointerMove(cells[1], { ...mousePointer, pointerId: 2 })
+    expect(onCellPress).toHaveBeenCalledTimes(1)
+
+    fireEvent.pointerCancel(cells[0], mousePointer)
+    fireEvent.pointerMove(cells[2], mousePointer)
+    fireEvent.pointerUp(cells[2], mousePointer)
+    expect(onCellPress).toHaveBeenCalledTimes(1)
+
+    fireEvent.pointerDown(cells[0], mousePointer)
+    fireEvent.blur(window)
+    fireEvent.pointerMove(cells[2], mousePointer)
+    expect(onCellPress).toHaveBeenCalledTimes(2)
+  })
+
+  it('recognizes touch double taps within 500ms and resets candidates after gaps, drags, or cancellation', (): void => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    const { onCellDoublePress, onCellPress } = renderBoard()
+    const cells = getCells()
+
+    const tap = (index: number, at: number, pointerId = 1): void => {
+      const cell = cells[index]
+      if (cell === undefined) {
+        throw new Error(`Missing cell ${String(index)}`)
+      }
+      now.mockReturnValue(at)
+      fireEvent.pointerDown(cell, { ...touchPointer, pointerId })
+      fireEvent.pointerUp(cell, { ...touchPointer, pointerId })
+    }
+
+    tap(0, 1000)
+    expect(onCellPress).toHaveBeenCalledTimes(1)
+    expect(onCellDoublePress).not.toHaveBeenCalled()
+
+    tap(0, 1500)
+    expect(onCellPress).toHaveBeenCalledTimes(2)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(1)
+    expect(onCellDoublePress).toHaveBeenCalledWith(0)
+
+    tap(0, 1600)
+    tap(1, 1700)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(1)
+
+    tap(1, 2201)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(1)
+
+    tap(1, 2300)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(2)
+    expect(onCellDoublePress).toHaveBeenLastCalledWith(1)
+
+    tap(0, 3000)
+    now.mockReturnValue(3100)
+    fireEvent.pointerDown(cells[0], touchPointer)
+    fireEvent.pointerMove(cells[1], touchPointer)
+    fireEvent.pointerUp(cells[1], touchPointer)
+    tap(0, 3200)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(2)
+
+    tap(0, 4000)
+    now.mockReturnValue(4100)
+    fireEvent.pointerDown(cells[0], touchPointer)
+    fireEvent.pointerUp(cells[1], touchPointer)
+    tap(0, 4200)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(2)
+
+    tap(0, 5000)
+    now.mockReturnValue(5100)
+    fireEvent.pointerDown(cells[1], touchPointer)
+    fireEvent.pointerCancel(cells[1], touchPointer)
+    tap(1, 5200)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(2)
+  })
+
+  it('suppresses compatibility mouse clicks on touched cells but not on other cells', (): void => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    const { onCellDoublePress, onCellPress } = renderBoard()
+    const cells = getCells()
+
+    fireEvent.pointerDown(cells[0], touchPointer)
+    fireEvent.pointerUp(cells[0], touchPointer)
+    expect(onCellPress).toHaveBeenCalledTimes(1)
+
+    now.mockReturnValue(1200)
+    fireEvent.click(cells[0])
+    fireEvent.doubleClick(cells[0])
+    fireEvent.click(cells[0], { detail: 1 })
+    expect(onCellPress).toHaveBeenCalledTimes(1)
+    expect(onCellDoublePress).not.toHaveBeenCalled()
+
+    fireEvent.click(cells[1])
+    fireEvent.doubleClick(cells[1])
+    expect(onCellPress).toHaveBeenCalledTimes(2)
+    expect(onCellPress).toHaveBeenLastCalledWith(1)
+    expect(onCellDoublePress).toHaveBeenCalledTimes(1)
+    expect(onCellDoublePress).toHaveBeenCalledWith(1)
+
+    now.mockReturnValue(1601)
+    fireEvent.click(cells[0])
+    expect(onCellPress).toHaveBeenCalledTimes(3)
+    expect(onCellPress).toHaveBeenLastCalledWith(0)
+  })
+
+  it('includes cells crossed between pointer events when sliding quickly', (): void => {
+    const { onCellPress } = renderBoard()
+    const cells = getCells()
+    const group = screen.getByRole('group', { name: 'Meowdoku board' })
+    vi.spyOn(group, 'getBoundingClientRect').mockReturnValue({
+      bottom: 200,
+      height: 200,
+      left: 0,
+      right: 200,
+      top: 0,
+      width: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn((x: number) => {
+        if (x < 100) {
+          return cells[0]
+        }
+        if (150 <= x) {
+          return cells[2]
+        }
+        return cells[1]
+      }),
+    })
+
+    fireEvent.pointerDown(cells[0], { ...mousePointer, clientX: 10, clientY: 10 })
+    const stay = new PointerEvent('pointermove', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 10,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+    })
+    act((): void => {
+      window.dispatchEvent(stay)
+    })
+    const coalesced = new PointerEvent('pointermove', { clientX: 125, clientY: 10 })
+    const move = new PointerEvent('pointermove', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 180,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+    })
+    Object.defineProperty(move, 'getCoalescedEvents', { value: () => [coalesced] })
+    act((): void => {
+      window.dispatchEvent(move)
+    })
+
+    expect(onCellPress.mock.calls).toEqual([[0], [1], [2]])
   })
 })
