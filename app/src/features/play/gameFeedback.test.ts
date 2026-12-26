@@ -23,7 +23,7 @@ function boardWithCats(
 
 describe('getGameFeedback', (): void => {
   it('defines the explicit game status kinds', (): void => {
-    expect(GAME_STATUS_KINDS).toEqual(['playing', 'violation', 'solved'])
+    expect(GAME_STATUS_KINDS).toEqual(['playing', 'solved'])
   })
 
   it('reports progress on an empty or partial board', (): void => {
@@ -42,7 +42,6 @@ describe('getGameFeedback', (): void => {
         [0, 3],
       ]),
       invalid: [1, 3],
-      message: 'Two cats cannot share a row.',
     },
     {
       board: boardWithCats([
@@ -50,7 +49,6 @@ describe('getGameFeedback', (): void => {
         [2, 1],
       ]),
       invalid: [1, 9],
-      message: 'Two cats cannot share a column.',
     },
     {
       board: boardWithCats([
@@ -58,7 +56,6 @@ describe('getGameFeedback', (): void => {
         [2, 2],
       ]),
       invalid: [0, 10],
-      message: 'Each colored region can hold only one cat.',
       customPuzzle: {
         ...puzzle,
         regions: [0, 1, 1, 1, 1, 2, 2, 2, 1, 2, 0, 2, 3, 3, 3, 3],
@@ -70,19 +67,18 @@ describe('getGameFeedback', (): void => {
         [2, 2],
       ]),
       invalid: [5, 10],
-      message: 'Cats cannot touch, not even diagonally.',
     },
   ])(
-    'reports the violated rule and marks offending cats',
-    ({ board, customPuzzle, invalid, message }): void => {
+    'marks offending cats while keeping the playing status',
+    ({ board, customPuzzle, invalid }): void => {
       const feedback = getGameFeedback(board, customPuzzle ?? puzzle)
 
       expect([...feedback.invalidCells]).toEqual(invalid)
-      expect(feedback.status).toEqual({ kind: 'violation', message })
+      expect(feedback.status).toEqual({ kind: 'playing', message: '2 of 4 cats placed.' })
     },
   )
 
-  it('summarizes multiple rule breaks', (): void => {
+  it('marks every offending cat across multiple rule breaks', (): void => {
     const feedback = getGameFeedback(
       boardWithCats([
         [0, 0],
@@ -91,9 +87,10 @@ describe('getGameFeedback', (): void => {
       puzzle,
     )
 
+    expect([...feedback.invalidCells]).toEqual([0, 1])
     expect(feedback.status).toEqual({
-      kind: 'violation',
-      message: 'Two cats cannot share a row. (3 rule breaks)',
+      kind: 'playing',
+      message: '2 of 4 cats placed.',
     })
   })
 

@@ -92,8 +92,10 @@ Implemented in
 [`app/src/features/play/gameFeedback.ts`](../app/src/features/play/gameFeedback.ts).
 
 Game feedback is a derived classification of the evaluated board rather than a stored machine:
-`GAME_STATUS_KINDS` enumerates `playing`, `violation`, and `solved`, and `getGameFeedback` maps a
-board evaluation to one of those states plus the offending cells.
+`GAME_STATUS_KINDS` enumerates `playing` and `solved`, and `getGameFeedback` maps a board evaluation
+to one of those states. Rule violations do not create a separate status or interrupt play; they are
+returned as `invalidCells`, which render as flashing red highlights so the player can correct them
+and keep playing.
 
 ## Not modeled as state machines
 

@@ -25,6 +25,8 @@
   --color-text: var(--palette-black);
   --color-border: var(--palette-bright-black);
   --color-danger: var(--palette-red);
+  --color-danger-flash: #e11d48;
+  --color-on-danger: var(--palette-foreground);
   --color-success: var(--palette-green);
 
   /* Bright colors keep region fills soft on the light background; base colors extend to 12 regions. */

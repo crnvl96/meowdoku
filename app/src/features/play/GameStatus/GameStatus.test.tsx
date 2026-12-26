@@ -6,7 +6,6 @@ import { GameStatus } from './GameStatus'
 
 const statuses: ReadonlyArray<GameStatusValue> = [
   { kind: 'playing', message: '1 of 4 cats placed.' },
-  { kind: 'violation', message: 'Two cats cannot share a row.' },
   { kind: 'solved', message: 'Puzzle solved! Every row, column, and region has one cat.' },
 ]
 

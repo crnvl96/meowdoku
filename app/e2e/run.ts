@@ -35,6 +35,17 @@ type EvalResult = {
   readonly result: unknown
 }
 
+type RuleFeedbackResult = {
+  readonly firstInvalid: string
+  readonly normalColor: string
+  readonly secondAnimation: string
+  readonly secondColor: string
+  readonly secondInvalid: string
+  readonly secondShadow: string
+  readonly statusKind: string
+  readonly statusText: string
+}
+
 type CellCenter = {
   readonly x: number
   readonly y: number
@@ -520,6 +531,68 @@ async function waitForControlledServiceWorker(): Promise<void> {
   throw new Error('Timed out waiting for an active, controlling service worker')
 }
 
+function getRuleFeedback(): RuleFeedbackResult {
+  const script = `(() => {
+    const status = document.querySelector('[role="status"]')
+    const first = document.querySelector('button[data-cell-index="1"]')
+    const second = document.querySelector('button[data-cell-index="2"]')
+    const normal = document.querySelector('button[data-cell-index="3"]')
+    if (
+      !(status instanceof HTMLElement) ||
+      !(first instanceof HTMLElement) ||
+      !(second instanceof HTMLElement) ||
+      !(normal instanceof HTMLElement)
+    ) {
+      throw new Error('rule feedback elements not found')
+    }
+    const secondStyle = getComputedStyle(second)
+    const normalStyle = getComputedStyle(normal)
+    return {
+      firstInvalid: first.dataset.invalid ?? '',
+      normalColor: normalStyle.backgroundColor,
+      secondAnimation: secondStyle.animationName,
+      secondColor: secondStyle.backgroundColor,
+      secondInvalid: second.dataset.invalid ?? '',
+      secondShadow: secondStyle.boxShadow,
+      statusKind: status.dataset.status ?? '',
+      statusText: (status.textContent ?? '').trim(),
+    }
+  })()`
+  const { result } = agentBrowser('rule feedback styles', ['eval', script], isEvalResult)
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('firstInvalid' in result) ||
+    typeof result.firstInvalid !== 'string' ||
+    !('normalColor' in result) ||
+    typeof result.normalColor !== 'string' ||
+    !('secondAnimation' in result) ||
+    typeof result.secondAnimation !== 'string' ||
+    !('secondColor' in result) ||
+    typeof result.secondColor !== 'string' ||
+    !('secondInvalid' in result) ||
+    typeof result.secondInvalid !== 'string' ||
+    !('secondShadow' in result) ||
+    typeof result.secondShadow !== 'string' ||
+    !('statusKind' in result) ||
+    typeof result.statusKind !== 'string' ||
+    !('statusText' in result) ||
+    typeof result.statusText !== 'string'
+  ) {
+    throw new Error(`Unexpected rule feedback result: ${JSON.stringify(result)}`)
+  }
+  return {
+    firstInvalid: result.firstInvalid,
+    normalColor: result.normalColor,
+    secondAnimation: result.secondAnimation,
+    secondColor: result.secondColor,
+    secondInvalid: result.secondInvalid,
+    secondShadow: result.secondShadow,
+    statusKind: result.statusKind,
+    statusText: result.statusText,
+  }
+}
+
 function doubleClickCell(labelPrefix: string): void {
   const selector = `button[aria-label^="${labelPrefix}:"]`
   // agent-browser dblclick omits the second click and dblclick in headless Chrome; emit that browser sequence directly.
@@ -857,6 +930,71 @@ try {
   waitForCell(`${firstCell}: unmarked cell`)
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'touch cat removal save')
   console.log('✓ touch double tap removes a cat')
+
+  doubleClickCell('Row 1, column 2')
+  waitForCell('Row 1, column 2: cell with a cat')
+  await waitForBoardState(apiBaseUrl, boardStatesWith(1, 'occupied'), 'rule break setup save')
+  doubleClickCell('Row 1, column 3')
+  waitForCell('Row 1, column 3: cell with a cat, breaks a rule')
+  waitForCell('Row 1, column 2: cell with a cat, breaks a rule')
+  await waitForBoardState(
+    apiBaseUrl,
+    boardStatesWithStates({ 1: 'occupied', 2: 'occupied' }),
+    'rule break save',
+  )
+  const ruleFeedback = getRuleFeedback()
+  expectEqual(ruleFeedback.firstInvalid, 'true', 'first rule-breaking cell')
+  expectEqual(ruleFeedback.secondInvalid, 'true', 'second rule-breaking cell')
+  expectEqual(ruleFeedback.statusKind, 'playing', 'status while rule broken')
+  expectEqual(ruleFeedback.statusText, '2 of 8 cats placed.', 'progress while rule broken')
+  if (ruleFeedback.secondShadow === 'none') {
+    throw new Error('rule-breaking cell has no highlight box-shadow')
+  }
+  if (ruleFeedback.secondColor === ruleFeedback.normalColor) {
+    throw new Error('rule-breaking cell does not have a distinct red fill')
+  }
+  if (ruleFeedback.secondAnimation === 'none') {
+    throw new Error('rule-breaking cell is missing its flash animation')
+  }
+  console.log('✓ rule-breaking cats flash red without a bottom error message')
+
+  agentBrowser(
+    'mark cell while rule broken',
+    ['find', 'role', 'button', 'click', '--name', 'Row 2, column 1: unmarked cell'],
+    isObject,
+  )
+  waitForCell('Row 2, column 1: excluded cell')
+  await waitForBoardState(
+    apiBaseUrl,
+    boardStatesWithStates({ 1: 'occupied', 2: 'occupied', 8: 'excluded' }),
+    'edit while rule broken save',
+  )
+  agentBrowser(
+    'clear mark while rule broken',
+    ['find', 'role', 'button', 'click', '--name', 'Row 2, column 1: excluded cell'],
+    isObject,
+  )
+  waitForCell('Row 2, column 1: unmarked cell')
+  await waitForBoardState(
+    apiBaseUrl,
+    boardStatesWithStates({ 1: 'occupied', 2: 'occupied' }),
+    'clear mark while rule broken save',
+  )
+  console.log('✓ board stays playable while rules are broken')
+
+  doubleClickCell('Row 1, column 3')
+  waitForCell('Row 1, column 3: unmarked cell')
+  waitForCell('Row 1, column 2: cell with a cat')
+  await waitForBoardState(apiBaseUrl, boardStatesWith(1, 'occupied'), 'rule break correction save')
+  const correctedFeedback = getRuleFeedback()
+  expectEqual(correctedFeedback.firstInvalid, 'false', 'corrected remaining cell')
+  expectEqual(correctedFeedback.secondInvalid, 'false', 'cleared offending cell')
+  expectEqual(correctedFeedback.secondAnimation, 'none', 'cleared flash animation')
+  expectEqual(correctedFeedback.statusText, '1 of 8 cats placed.', 'progress after correction')
+  doubleClickCell('Row 1, column 2')
+  waitForCell('Row 1, column 2: unmarked cell')
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'rule break cleanup save')
+  console.log('✓ correcting rule-breaking cats clears the red highlights')
 
   doubleClickCell('Row 1, column 2')
   waitForCell('Row 1, column 2: cell with a cat')

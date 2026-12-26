@@ -411,7 +411,7 @@ describe('App', (): void => {
     expect(regionColors.size).toBe(5)
   })
 
-  it('shows violation feedback for cats that break a rule', async (): Promise<void> => {
+  it('highlights rule-breaking cells instead of showing bottom error messages', async (): Promise<void> => {
     loadBoardMock.mockResolvedValue(
       snapshotWithCats([
         [0, 1],
@@ -433,28 +433,64 @@ describe('App', (): void => {
       'data-invalid',
       'false',
     )
-    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'violation')
-    expect(screen.getByRole('status')).toHaveTextContent('Two cats cannot share a row.')
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
+    expect(screen.getByRole('status')).toHaveTextContent('2 of 8 cats placed.')
+    expect(screen.queryByText('Two cats cannot share a row.')).not.toBeInTheDocument()
   })
 
-  it('summarizes multiple rule breaks', async (): Promise<void> => {
+  it('keeps playing while rule breaks are highlighted and recovers after correcting them', async (): Promise<void> => {
+    const user = userEvent.setup()
+    const missingRow = boardSize - 1
+    const missingColumn = testSolution[missingRow] as number
+    const extraColumn = (missingColumn + 1) % boardSize
+    const sevenSolutionCats = testSolution
+      .slice(0, missingRow)
+      .map((column, row): readonly [number, number] => [row, column])
     loadBoardMock.mockResolvedValue(
-      snapshotWithCats([
-        [0, 0],
-        [0, 1],
-      ]),
+      snapshotWithCats([...sevenSolutionCats, [missingRow, extraColumn]]),
     )
 
     render(<App />)
 
-    expect(
-      await screen.findByRole('button', {
-        name: 'Row 1, column 1: cell with a cat, breaks a rule',
-      }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Two cats cannot share a row. (3 rule breaks)',
+    const extraCell = await screen.findByRole('button', {
+      name: `Row ${String(missingRow + 1)}, column ${String(extraColumn + 1)}: cell with a cat, breaks a rule`,
+    })
+    expect(extraCell).toHaveAttribute('data-invalid', 'true')
+    expect(screen.getAllByRole('button', { name: /breaks a rule$/ }).length).toBeGreaterThanOrEqual(
+      2,
     )
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
+    expect(screen.getByRole('status')).toHaveTextContent('8 of 8 cats placed.')
+    expect(screen.queryByText(/cannot share|cannot touch|only one cat/i)).not.toBeInTheDocument()
+
+    const editableCell = screen.getAllByRole('button', { name: /: unmarked cell$/ })[0]
+    if (editableCell === undefined) {
+      throw new Error('Expected an editable cell')
+    }
+    await user.click(editableCell)
+    expect(screen.getByRole('button', { name: /: excluded cell$/ })).toBeInTheDocument()
+    expect(extraCell).toHaveAttribute('data-invalid', 'true')
+    await user.click(screen.getByRole('button', { name: /: excluded cell$/ }))
+    expect(screen.queryByRole('button', { name: /: excluded cell$/ })).not.toBeInTheDocument()
+
+    await user.dblClick(extraCell)
+    expect(
+      screen.getByRole('button', {
+        name: `Row ${String(missingRow + 1)}, column ${String(extraColumn + 1)}: unmarked cell`,
+      }),
+    ).toHaveAttribute('data-invalid', 'false')
+    expect(screen.queryByRole('button', { name: /breaks a rule$/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('7 of 8 cats placed.')
+
+    await user.dblClick(
+      screen.getByRole('button', {
+        name: `Row ${String(missingRow + 1)}, column ${String(missingColumn + 1)}: unmarked cell`,
+      }),
+    )
+    expect(
+      await screen.findByText('Puzzle solved! Every row, column, and region has one cat.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'solved')
   })
 
   it('updates placement feedback during play', async (): Promise<void> => {
@@ -472,8 +508,12 @@ describe('App', (): void => {
     expect(
       screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat, breaks a rule' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'violation')
-    expect(screen.getByRole('status')).toHaveTextContent('Two cats cannot share a row.')
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 5: cell with a cat, breaks a rule' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
+    expect(screen.getByRole('status')).toHaveTextContent('2 of 8 cats placed.')
+    expect(screen.queryByText('Two cats cannot share a row.')).not.toBeInTheDocument()
   })
 
   it('shows solved feedback for the puzzle solution', async (): Promise<void> => {

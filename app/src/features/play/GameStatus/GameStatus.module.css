@@ -10,11 +10,6 @@
   text-wrap: pretty;
 }
 
-.status[data-status='violation'] {
-  border-left-color: var(--color-danger);
-  background: color-mix(in srgb, var(--color-danger) 16%, var(--color-bg));
-}
-
 .status[data-status='solved'] {
   border-left-color: var(--color-success);
   background: color-mix(in srgb, var(--color-success) 22%, var(--color-bg));

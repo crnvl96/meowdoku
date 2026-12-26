@@ -23,6 +23,10 @@ Each cell can show one of three things:
 
 X marks are there to help you think; you can place them freely and clear them again.
 
+## Rule feedback
+
+Breaking a rule never blocks or pauses the game. Cats that break a rule flash red on the board so you can correct them and keep playing until the board is solved. When all four conditions hold, the puzzle is solved.
+
 ## Controls
 
 - **Tap or click** a cell to toggle it between **clear** and **X**.
