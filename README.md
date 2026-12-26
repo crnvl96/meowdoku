@@ -60,6 +60,7 @@ E2E requires a Docker-compatible container runtime.
 
 ## Documentation index
 
+- [Development guide](DEVELOPMENT.md) — Docker/local workflow, project layout, sqlc changes, verification, and coding notes
 - [Entities](docs/entities.md) — high-level domain model (`Cell`, `Board`, `Puzzle`, `RuleSet`) and their relationships
 - [API README](api/README.md) — API development, configuration, SQL generation, verification
 - [App README](app/README.md) — frontend development, styling, verification
