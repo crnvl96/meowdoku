@@ -9,7 +9,6 @@ import (
 )
 
 type fakeBoardStore struct {
-	puzzle    game.Puzzle
 	board     game.Board
 	loadErr   error
 	saveErr   error
@@ -19,22 +18,18 @@ type fakeBoardStore struct {
 
 func newFakeBoardStore(t *testing.T) *fakeBoardStore {
 	t.Helper()
-	puzzle, err := game.NewPuzzle("1x1-starter", 1, []int{0})
-	if err != nil {
-		t.Fatalf("NewPuzzle() error = %v", err)
-	}
 	board, err := game.NewBoard(1, []game.Cell{game.NewCell()})
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
-	return &fakeBoardStore{puzzle: puzzle, board: board}
+	return &fakeBoardStore{board: board}
 }
 
-func (f *fakeBoardStore) LoadBoard(context.Context) (game.Puzzle, game.Board, error) {
+func (f *fakeBoardStore) LoadBoard(context.Context) (game.Board, error) {
 	if f.loadErr != nil {
-		return game.Puzzle{}, game.Board{}, f.loadErr
+		return game.Board{}, f.loadErr
 	}
-	return f.puzzle, f.board, nil
+	return f.board, nil
 }
 
 func (f *fakeBoardStore) SaveBoard(_ context.Context, board game.Board) error {
@@ -47,31 +42,16 @@ func (f *fakeBoardStore) SaveBoard(_ context.Context, board game.Board) error {
 	return nil
 }
 
-func TestCurrentBoardEvaluatesSolvedStatus(t *testing.T) {
+func TestCurrentBoardReturnsSavedBoard(t *testing.T) {
 	store := newFakeBoardStore(t)
 	service := NewService(store)
 
-	snapshot, err := service.CurrentBoard(t.Context())
+	board, err := service.CurrentBoard(t.Context())
 	if err != nil {
 		t.Fatalf("CurrentBoard() error = %v", err)
 	}
-	if snapshot.Solved {
-		t.Fatal("Solved = true, want false for unmarked board")
-	}
-	if snapshot.Board.Size != 1 {
-		t.Fatalf("snapshot = %+v, want size 1 board", snapshot)
-	}
-
-	store.board, err = game.NewBoard(1, []game.Cell{{State: game.StateOccupied}})
-	if err != nil {
-		t.Fatalf("NewBoard() error = %v", err)
-	}
-	snapshot, err = service.CurrentBoard(t.Context())
-	if err != nil {
-		t.Fatalf("CurrentBoard() error = %v", err)
-	}
-	if !snapshot.Solved {
-		t.Fatal("Solved = false, want true for occupied 1x1 board")
+	if board.Size != 1 {
+		t.Fatalf("board = %+v, want size 1 board", board)
 	}
 }
 
@@ -85,19 +65,16 @@ func TestCurrentBoardWrapsStoreErrors(t *testing.T) {
 	}
 }
 
-func TestSaveBoardPersistsAndEvaluatesBoard(t *testing.T) {
+func TestSaveBoardPersistsBoard(t *testing.T) {
 	store := newFakeBoardStore(t)
 	service := NewService(store)
 
-	snapshot, err := service.SaveBoard(t.Context(), 1, []game.Cell{{State: game.StateOccupied}})
+	board, err := service.SaveBoard(t.Context(), 1, []game.Cell{{State: game.StateOccupied}})
 	if err != nil {
 		t.Fatalf("SaveBoard() error = %v", err)
 	}
-	if !snapshot.Solved {
-		t.Fatal("Solved = false, want true for occupied 1x1 board")
-	}
-	if snapshot.Board.Cells[0].State != game.StateOccupied {
-		t.Fatalf("board state = %q, want %q", snapshot.Board.Cells[0].State, game.StateOccupied)
+	if board.Cells[0].State != game.StateOccupied {
+		t.Fatalf("board state = %q, want %q", board.Cells[0].State, game.StateOccupied)
 	}
 	if len(store.saved) != 1 || store.saved[0].Cells[0].State != game.StateOccupied {
 		t.Fatalf("saved boards = %v, want one occupied board", store.saved)

@@ -16,7 +16,7 @@ import (
 )
 
 type fakeBoardService struct {
-	snapshot   play.Snapshot
+	board      game.Board
 	currentErr error
 	saveErr    error
 	savedSize  int
@@ -30,30 +30,28 @@ func newFakeBoardService(t *testing.T) *fakeBoardService {
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
-	return &fakeBoardService{
-		snapshot: play.Snapshot{Board: board, Solved: false},
-	}
+	return &fakeBoardService{board: board}
 }
 
-func (f *fakeBoardService) CurrentBoard(context.Context) (play.Snapshot, error) {
+func (f *fakeBoardService) CurrentBoard(context.Context) (game.Board, error) {
 	if f.currentErr != nil {
-		return play.Snapshot{}, f.currentErr
+		return game.Board{}, f.currentErr
 	}
-	return f.snapshot, nil
+	return f.board, nil
 }
 
 func (f *fakeBoardService) SaveBoard(
 	_ context.Context,
 	size int,
 	cells []game.Cell,
-) (play.Snapshot, error) {
+) (game.Board, error) {
 	f.saveCalls++
 	f.savedSize = size
 	f.savedCells = append([]game.Cell(nil), cells...)
 	if f.saveErr != nil {
-		return play.Snapshot{}, f.saveErr
+		return game.Board{}, f.saveErr
 	}
-	return f.snapshot, nil
+	return f.board, nil
 }
 
 func requestJSON(
@@ -127,7 +125,7 @@ func TestNotFound(t *testing.T) {
 	}
 }
 
-func TestGetBoardReturnsServiceSnapshot(t *testing.T) {
+func TestGetBoardReturnsServiceBoard(t *testing.T) {
 	rec := requestJSON(t, NewHandler(newFakeBoardService(t)), http.MethodGet, "/api/board", "")
 
 	body := decodeBoardResponse(t, rec)
@@ -137,19 +135,15 @@ func TestGetBoardReturnsServiceSnapshot(t *testing.T) {
 	if len(body.Cells) != 1 || body.Cells[0].State != game.StateUnmarked {
 		t.Fatalf("Cells = %v, want one unmarked cell", body.Cells)
 	}
-	if body.Solved {
-		t.Fatal("Solved = true, want false")
-	}
 }
 
-func TestPutBoardPassesPayloadAndReturnsServiceSnapshot(t *testing.T) {
+func TestPutBoardPassesPayloadAndReturnsServiceBoard(t *testing.T) {
 	service := newFakeBoardService(t)
-	solvedBoard, err := game.NewBoard(1, []game.Cell{{State: game.StateOccupied}})
+	occupiedBoard, err := game.NewBoard(1, []game.Cell{{State: game.StateOccupied}})
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
-	service.snapshot.Board = solvedBoard
-	service.snapshot.Solved = true
+	service.board = occupiedBoard
 
 	rec := requestJSON(
 		t,
@@ -162,9 +156,6 @@ func TestPutBoardPassesPayloadAndReturnsServiceSnapshot(t *testing.T) {
 	body := decodeBoardResponse(t, rec)
 	if body.Size != 1 || len(body.Cells) != 1 || body.Cells[0].State != game.StateOccupied {
 		t.Fatalf("body = %+v, want size 1 with one occupied cell", body)
-	}
-	if !body.Solved {
-		t.Fatal("Solved = false, want true")
 	}
 	if service.saveCalls != 1 || service.savedSize != 1 {
 		t.Fatalf("SaveBoard() calls = %d size = %d, want 1 call for size 1", service.saveCalls, service.savedSize)
@@ -221,7 +212,7 @@ func TestPutBoardMapsServiceErrors(t *testing.T) {
 			name:        "size mismatch",
 			err:         play.ErrBoardSizeMismatch,
 			wantStatus:  http.StatusBadRequest,
-			wantMessage: "board size does not match current puzzle",
+			wantMessage: "board size does not match current board",
 		},
 		{
 			name:        "internal error",

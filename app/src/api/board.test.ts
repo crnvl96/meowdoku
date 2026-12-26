@@ -19,7 +19,6 @@ describe('loadBoard', (): void => {
       jsonResponse({
         cells: [{ state: 'excluded' }],
         size: 1,
-        solved: false,
       }),
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -29,7 +28,6 @@ describe('loadBoard', (): void => {
     expect(board).toEqual({
       cells: [{ state: 'excluded' }],
       size: 1,
-      solved: false,
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/board', {
       cache: 'no-store',
@@ -47,19 +45,10 @@ describe('loadBoard', (): void => {
 
   it.each([
     ['not an object', 'nope', 'Invalid board response'],
-    ['invalid size', { cells: [], size: 0, solved: false }, 'Invalid board size'],
-    ['wrong cell count', { cells: [], size: 1, solved: false }, 'Invalid board cells'],
-    [
-      'invalid solved flag',
-      { cells: [{ state: 'unmarked' }], size: 1, solved: 'yes' },
-      'Invalid board solved flag',
-    ],
-    ['invalid cell entry', { cells: [null], size: 1, solved: false }, 'Invalid cell state'],
-    [
-      'invalid cell state',
-      { cells: [{ state: 'sleeping' }], size: 1, solved: false },
-      'Invalid cell state',
-    ],
+    ['invalid size', { cells: [], size: 0 }, 'Invalid board size'],
+    ['wrong cell count', { cells: [], size: 1 }, 'Invalid board cells'],
+    ['invalid cell entry', { cells: [null], size: 1 }, 'Invalid cell state'],
+    ['invalid cell state', { cells: [{ state: 'sleeping' }], size: 1 }, 'Invalid cell state'],
   ])('rejects %s responses', async (_name, payload, message): Promise<void> => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(payload)))
 
@@ -73,7 +62,6 @@ describe('saveBoard', (): void => {
       jsonResponse({
         cells: [{ state: 'occupied' }],
         size: 1,
-        solved: true,
       }),
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -83,7 +71,6 @@ describe('saveBoard', (): void => {
     expect(board).toEqual({
       cells: [{ state: 'occupied' }],
       size: 1,
-      solved: true,
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/board', {
       body: JSON.stringify({ cells: [{ state: 'occupied' }], size: 1 }),

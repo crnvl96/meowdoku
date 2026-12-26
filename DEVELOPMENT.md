@@ -111,10 +111,10 @@ MEOWDOKU_API_URL=http://127.0.0.1:9090 pnpm dev
 ## Project layout
 
 ```text
-api/                 Go REST API + domain + SQLite store
+api/                 Go REST API + board persistence + SQLite store
   cmd/api/           Entry point and dependency wiring
-  internal/game/     Domain: Cell, Board, Puzzle, RuleSet
-  internal/play/     Play use cases and board snapshot coordination
+  internal/game/     Domain: Cell states and Board validation
+  internal/play/     Board use cases and snapshot coordination
   internal/store/    SQLite persistence, migrations, sqlc queries
   internal/store/db/ Generated sqlc code (do not edit by hand)
   internal/httpapi/  HTTP transport for /healthz and /api/board
@@ -176,7 +176,7 @@ E2E uses Testcontainers to build and start the real API image, so Docker must be
   - API: `httptest`, `testing/synctest`, fakes, injected clocks; no real network or wall clock.
   - App: Vitest, React Testing Library, deterministic fixtures; E2E via `agent-browser` and pinned `app/e2e/agent-browser.json`.
 - Use the pinned toolchains and tools from `api/go.mod` / `app/package.json`; do not install unpinned versions or use `@latest`.
-- Rules are pure in both layers: TypeScript app evaluation gives immediate local feedback, and Go server validation computes the saved `solved` flag.
+- Rules, violations, and solved state are evaluated locally in the app; the server only validates board structure and size before persisting it.
 - Add regression tests for bug fixes and run the applicable checks before committing.
 
 ## Environment reference

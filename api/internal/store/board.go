@@ -8,31 +8,23 @@ import (
 	"github.com/crnvl96/meowdoku/api/internal/game"
 )
 
-// LoadBoard loads the current puzzle and its saved board.
-func (s *SQLite) LoadBoard(ctx context.Context) (game.Puzzle, game.Board, error) {
+// LoadBoard loads the saved board snapshot.
+func (s *SQLite) LoadBoard(ctx context.Context) (game.Board, error) {
 	row, err := s.queries.GetCurrentBoard(ctx)
 	if err != nil {
-		return game.Puzzle{}, game.Board{}, fmt.Errorf("load board row: %w", err)
+		return game.Board{}, fmt.Errorf("load board row: %w", err)
 	}
 
-	var regions []int
-	if err := json.Unmarshal([]byte(row.Regions), &regions); err != nil {
-		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode regions: %w", err)
-	}
 	var cells []game.Cell
 	if err := json.Unmarshal([]byte(row.Cells), &cells); err != nil {
-		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode cells: %w", err)
+		return game.Board{}, fmt.Errorf("decode cells: %w", err)
 	}
 
-	puzzle, err := game.NewPuzzle(row.ID, int(row.Size), regions)
+	board, err := game.NewBoard(int(row.Size), cells)
 	if err != nil {
-		return game.Puzzle{}, game.Board{}, fmt.Errorf("validate stored puzzle: %w", err)
+		return game.Board{}, fmt.Errorf("validate stored board: %w", err)
 	}
-	board, err := game.NewBoard(puzzle.Size, cells)
-	if err != nil {
-		return game.Puzzle{}, game.Board{}, fmt.Errorf("validate stored board: %w", err)
-	}
-	return puzzle, board, nil
+	return board, nil
 }
 
 // SaveBoard persists the board as the current snapshot.
@@ -46,16 +38,7 @@ func (s *SQLite) SaveBoard(ctx context.Context, board game.Board) error {
 		return fmt.Errorf("encode board cells: %w", err)
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin save board: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback()
-	}()
-	queries := s.queries.WithTx(tx)
-
-	result, err := queries.UpdateCurrentBoardCells(ctx, string(cellsJSON))
+	result, err := s.queries.UpdateCurrentBoardCells(ctx, string(cellsJSON))
 	if err != nil {
 		return fmt.Errorf("update board: %w", err)
 	}
@@ -65,9 +48,6 @@ func (s *SQLite) SaveBoard(ctx context.Context, board game.Board) error {
 	}
 	if affected != 1 {
 		return fmt.Errorf("update board: affected %d rows, want 1", affected)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit board: %w", err)
 	}
 	return nil
 }

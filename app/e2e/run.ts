@@ -40,7 +40,6 @@ type VitePackageManifest = {
 type RawBoard = {
   readonly cells?: unknown
   readonly size?: unknown
-  readonly solved?: unknown
 }
 
 type RawCell = {
@@ -49,7 +48,6 @@ type RawCell = {
 
 type BoardState = {
   readonly size: number
-  readonly solved: boolean
   readonly states: ReadonlyArray<string>
 }
 
@@ -371,8 +369,8 @@ function parseBoardState(value: unknown): BoardState {
   if (!isRawBoard(value)) {
     throw new Error('API board response is not an object')
   }
-  const { cells, size, solved } = value
-  if (typeof size !== 'number' || typeof solved !== 'boolean' || !Array.isArray(cells)) {
+  const { cells, size } = value
+  if (typeof size !== 'number' || !Array.isArray(cells)) {
     throw new Error('API board response has invalid fields')
   }
   const states: Array<string> = []
@@ -382,7 +380,7 @@ function parseBoardState(value: unknown): BoardState {
     }
     states.push(cell.state)
   }
-  return { size, solved, states }
+  return { size, states }
 }
 
 async function fetchBoardState(apiBaseUrl: string): Promise<BoardState> {
@@ -409,7 +407,6 @@ function boardStatesWith(index: number, state: string): ReadonlyArray<string> {
 async function waitForBoardState(
   apiBaseUrl: string,
   expectedStates: ReadonlyArray<string>,
-  expectedSolved: boolean,
   label: string,
 ): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -418,8 +415,7 @@ async function waitForBoardState(
       if (
         board.size === boardSize &&
         board.states.length === expectedStates.length &&
-        board.states.every((state, index) => state === expectedStates[index]) &&
-        board.solved === expectedSolved
+        board.states.every((state, index) => state === expectedStates[index])
       ) {
         return
       }
@@ -428,9 +424,7 @@ async function waitForBoardState(
     }
     await sleep(50)
   }
-  throw new Error(
-    `Timed out waiting for ${label}: states ${expectedStates.join(',')}, solved ${String(expectedSolved)}`,
-  )
+  throw new Error(`Timed out waiting for ${label}: states ${expectedStates.join(',')}`)
 }
 
 let previewServer: ChildProcess | undefined
@@ -451,7 +445,7 @@ try {
   const apiBaseUrl = `http://${apiContainer.getHost()}:${String(apiContainer.getMappedPort(8080))}`
   console.log(`✓ API container ready at ${apiBaseUrl}`)
 
-  await waitForBoardState(apiBaseUrl, emptyBoardStates, false, 'seeded board')
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'seeded board')
   console.log('✓ GET /api/board serves the seeded 4x4 board from the API container')
 
   previewServer = spawn(
@@ -493,7 +487,7 @@ try {
     isObject,
   )
   waitForCell(`${firstCell}: excluded cell`)
-  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'excluded'), false, 'excluded save')
+  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'excluded'), 'excluded save')
   console.log('✓ empty -> X saved through PUT /api/board')
 
   agentBrowser('reload after excluded', ['reload'], isObject)
@@ -506,12 +500,12 @@ try {
     isObject,
   )
   waitForCell(`${firstCell}: unmarked cell`)
-  await waitForBoardState(apiBaseUrl, emptyBoardStates, false, 'unmarked save')
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'unmarked save')
   console.log('✓ single click toggles X -> empty')
 
   doubleClickCell(firstCell)
   waitForCell(`${firstCell}: cell with a cat`)
-  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'occupied'), false, 'occupied save')
+  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'occupied'), 'occupied save')
   console.log('✓ double click places a cat and saves it')
 
   agentBrowser('reload after occupied', ['reload'], isObject)
@@ -528,7 +522,7 @@ try {
 
   doubleClickCell(firstCell)
   waitForCell(`${firstCell}: unmarked cell`)
-  await waitForBoardState(apiBaseUrl, emptyBoardStates, false, 'unmarked save')
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'unmarked save')
   console.log('✓ double click removes a cat')
 
   agentBrowser('reload after unmarked', ['reload'], isObject)

@@ -2,15 +2,15 @@
 
 A cozy cat logic puzzle: **one cat per row, column, and region, with no two cats touching — even diagonally.** The project is a Go REST API backed by SQLite and a React + Vite frontend.
 
-The current playable slice is a 4×4 board with colored regions. Cells cycle through `clear → X → cat → clear`, rules are evaluated locally for immediate violation/solved feedback, and board state is loaded from and saved through the API so it survives reloads and server restarts.
+The current playable slice is a 4×4 board with colored regions. Single click toggles a cell between clear and X; double click places or removes a cat. The app evaluates all game rules locally for immediate violation and solved feedback, and board state is loaded from and saved through the API so it survives reloads and server restarts.
 
 ## Architecture
 
-- **API** (`api/`) — Go domain model (`Cell`, `Board`, `Puzzle`, `RuleSet`), play use cases, SQLite storage via `modernc.org/sqlite`, typed queries generated with `sqlc`, and REST endpoints:
+- **API** (`api/`) — Go domain model (`Cell`, `Board`), play use cases, SQLite storage via `modernc.org/sqlite`, typed queries generated with `sqlc`, and REST endpoints:
   - `GET /healthz`
   - `GET /api/board`
   - `PUT /api/board`
-- **App** (`app/`) — React + TypeScript + Vite frontend with a typed API client, CSS Modules, and a feature-oriented play screen.
+- **App** (`app/`) — React + TypeScript + Vite frontend with a typed API client, CSS Modules, feature-oriented play screen, and local puzzle/rules domain.
 - **E2E** — `agent-browser` drives the production build against the real API container (built and run with Testcontainers) and real SQLite inside the container.
 
 ## Quick start with Docker
@@ -62,7 +62,7 @@ E2E requires a Docker-compatible container runtime.
 
 - [Rules](docs/rules.md) — how to play: goal, marks, and controls
 - [Architecture](docs/architecture.md) — current app and server responsibilities and data flow
-- [Entities](docs/entities.md) — domain model (`Cell`, `Board`, `Puzzle`, `RuleSet`) and persistence
+- [Entities](docs/entities.md) — domain model and persistence
 - [Development guide](DEVELOPMENT.md) — Docker/local workflow, project layout, sqlc changes, verification, and coding notes
 - [API README](api/README.md) — API development, configuration, SQL generation, verification
 - [App README](app/README.md) — frontend development, styling, verification

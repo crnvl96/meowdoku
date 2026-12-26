@@ -20,13 +20,13 @@ const databaseFileDir = 0o750
 //go:embed migrations/schema.sql
 var schema string
 
-// SQLite stores the current puzzle and board in a SQLite database.
+// SQLite stores the current board in a SQLite database.
 type SQLite struct {
 	db      *sql.DB
 	queries *db.Queries
 }
 
-// OpenSQLite opens or creates the database, migrates the schema, and seeds the starter puzzle.
+// OpenSQLite opens or creates the database, migrates the schema, and seeds the starter board.
 func OpenSQLite(ctx context.Context, path string) (*SQLite, error) {
 	if path == "" {
 		return nil, errors.New("database path must not be empty")

@@ -11,10 +11,10 @@ Go HTTP backend for Meowdoku.
 ## Package layout
 
 - `cmd/api` — entry point and dependency wiring (`store -> play -> httpapi`)
-- `internal/game` — pure domain model, puzzle definition validation, and rule evaluation
-- `internal/play` — gameplay use cases: current board snapshot, board validation, size checks, and solved evaluation; defines the store interface it consumes
+- `internal/game` — pure domain model: cell states and board validation
+- `internal/play` — board use cases: load/save, board validation, and size matching; defines the store interface it consumes
 - `internal/httpapi` — HTTP transport: request decoding, status mapping, JSON responses
-- `internal/store` — SQLite persistence adapter, schema migrations, seeding, and sqlc queries
+- `internal/store` — SQLite persistence adapter, schema migrations, board seeding, and sqlc queries
 - `internal/store/db` — sqlc-generated code (do not edit by hand)
 
 ## Development
@@ -83,10 +83,10 @@ Additional targets:
 | `PORT`          | `8080`             | Port the HTTP server listens on          |
 | `DATABASE_PATH` | `data/meowdoku.db` | SQLite database file for the saved board |
 
-The database is created on startup and seeded with the `4x4-starter` puzzle and a 4×4 unmarked board.
+The database is created on startup and seeded with a 4×4 unmarked board.
 
 ## Endpoints
 
 - `GET /healthz` — returns `200 OK` with `{"status":"ok"}`
-- `GET /api/board` — returns the current board with its `size`, `cells`, and computed `solved` flag
-- `PUT /api/board` — saves a full board snapshot (for example `{"size":4,"cells":[...]}` with 16 cells) and returns it with the computed `solved` flag
+- `GET /api/board` — returns the current board with its `size` and `cells`
+- `PUT /api/board` — saves a full board snapshot (for example `{"size":4,"cells":[...]}` with 16 cells) and returns its `size` and `cells`

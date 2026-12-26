@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Board, BoardCell, BoardSnapshot } from './api/board'
+import type { BoardCell, BoardSnapshot } from './api/board'
 import { loadBoard, saveBoard } from './api/board'
 import App from './App'
 import type { CellState } from './game/cell'
@@ -24,22 +24,10 @@ const unmarkedSnapshot: BoardSnapshot = {
   size: 4,
 }
 
-const unmarkedBoard: Board = {
-  ...unmarkedSnapshot,
-  solved: false,
-}
-
 function snapshotWithFirstCell(state: CellState): BoardSnapshot {
   return {
     cells: unmarkedCells.map((cell, index) => (index === 0 ? { state } : cell)),
     size: 4,
-  }
-}
-
-function boardWithFirstCell(state: CellState): Board {
-  return {
-    ...snapshotWithFirstCell(state),
-    solved: false,
   }
 }
 
@@ -56,8 +44,8 @@ function snapshotWithCats(
 beforeEach((): void => {
   loadBoardMock.mockReset()
   saveBoardMock.mockReset()
-  loadBoardMock.mockResolvedValue(unmarkedBoard)
-  saveBoardMock.mockResolvedValue(unmarkedBoard)
+  loadBoardMock.mockResolvedValue(unmarkedSnapshot)
+  saveBoardMock.mockResolvedValue(unmarkedSnapshot)
 })
 
 describe('App', (): void => {
@@ -78,7 +66,7 @@ describe('App', (): void => {
   })
 
   it('loads the saved cell state from the server', async (): Promise<void> => {
-    loadBoardMock.mockResolvedValue(boardWithFirstCell('excluded'))
+    loadBoardMock.mockResolvedValue(snapshotWithFirstCell('excluded'))
 
     render(<App />)
 
@@ -158,13 +146,12 @@ describe('App', (): void => {
   })
 
   it('shows violation feedback for cats that break a rule', async (): Promise<void> => {
-    loadBoardMock.mockResolvedValue({
-      ...snapshotWithCats([
+    loadBoardMock.mockResolvedValue(
+      snapshotWithCats([
         [0, 1],
         [0, 3],
       ]),
-      solved: false,
-    })
+    )
 
     render(<App />)
 
@@ -185,13 +172,12 @@ describe('App', (): void => {
   })
 
   it('summarizes multiple rule breaks', async (): Promise<void> => {
-    loadBoardMock.mockResolvedValue({
-      ...snapshotWithCats([
+    loadBoardMock.mockResolvedValue(
+      snapshotWithCats([
         [0, 0],
         [0, 1],
       ]),
-      solved: false,
-    })
+    )
 
     render(<App />)
 
@@ -225,15 +211,14 @@ describe('App', (): void => {
   })
 
   it('shows solved feedback for the puzzle solution', async (): Promise<void> => {
-    loadBoardMock.mockResolvedValue({
-      ...snapshotWithCats([
+    loadBoardMock.mockResolvedValue(
+      snapshotWithCats([
         [0, 1],
         [1, 3],
         [2, 0],
         [3, 2],
       ]),
-      solved: true,
-    })
+    )
 
     render(<App />)
 
@@ -267,8 +252,8 @@ describe('App', (): void => {
   })
 
   it('does not overwrite a user click with a late load response', async (): Promise<void> => {
-    let resolveLoad: ((board: Board) => void) | undefined
-    const pendingLoad = new Promise<Board>((resolve) => {
+    let resolveLoad: ((board: BoardSnapshot) => void) | undefined
+    const pendingLoad = new Promise<BoardSnapshot>((resolve) => {
       resolveLoad = resolve
     })
     loadBoardMock.mockReturnValue(pendingLoad)
@@ -284,7 +269,6 @@ describe('App', (): void => {
       resolveLoad?.({
         cells: unmarkedCells.map((cell, index) => (index === 0 ? { state: 'occupied' } : cell)),
         size: 4,
-        solved: false,
       })
       await pendingLoad
     })

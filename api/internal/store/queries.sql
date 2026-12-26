@@ -1,23 +1,13 @@
 -- name: GetCurrentBoard :one
-SELECT p.id, p.size, p.regions, b.cells
-FROM boards b
-JOIN puzzles p ON p.id = b.puzzle_id
-WHERE b.id = 1;
+SELECT size, cells
+FROM boards
+WHERE id = 1;
 
 -- name: UpdateCurrentBoardCells :execresult
 UPDATE boards
 SET cells = ?, revision = revision + 1
 WHERE id = 1;
 
--- name: InsertPuzzleIfMissing :exec
-INSERT OR IGNORE INTO puzzles (id, size, regions)
-VALUES (?, ?, ?);
-
 -- name: InsertBoardIfMissing :exec
-INSERT OR IGNORE INTO boards (id, puzzle_id, cells, revision)
+INSERT OR IGNORE INTO boards (id, size, cells, revision)
 VALUES (1, ?, ?, 0);
-
--- name: ReplaceBoardIfDifferentPuzzle :execresult
-UPDATE boards
-SET puzzle_id = sqlc.arg(puzzle_id), cells = sqlc.arg(cells), revision = revision + 1
-WHERE id = 1 AND puzzle_id <> sqlc.arg(puzzle_id);

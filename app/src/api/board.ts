@@ -4,16 +4,11 @@ import type { BoardCell, BoardSnapshot } from '../game/factory'
 
 export type { BoardCell, BoardSnapshot }
 
-export type Board = BoardSnapshot & {
-  readonly solved: boolean
-}
-
 const CELL_STATE_VALUES: ReadonlyArray<string> = CELL_STATES
 
 type RawBoard = {
   readonly cells?: unknown
   readonly size?: unknown
-  readonly solved?: unknown
 }
 
 type RawCell = {
@@ -32,19 +27,16 @@ function isCellState(value: unknown): value is CellState {
   return typeof value === 'string' && CELL_STATE_VALUES.includes(value)
 }
 
-function parseBoard(value: unknown): Board {
+function parseBoard(value: unknown): BoardSnapshot {
   if (!isRawBoard(value)) {
     throw new Error('Invalid board response')
   }
-  const { cells, size, solved } = value
+  const { cells, size } = value
   if (typeof size !== 'number' || !Number.isInteger(size) || size <= 0) {
     throw new Error('Invalid board size')
   }
   if (!Array.isArray(cells) || cells.length !== size * size) {
     throw new Error('Invalid board cells')
-  }
-  if (typeof solved !== 'boolean') {
-    throw new Error('Invalid board solved flag')
   }
 
   const parsedCells: Array<BoardCell> = []
@@ -57,11 +49,10 @@ function parseBoard(value: unknown): Board {
   return {
     cells: parsedCells,
     size,
-    solved,
   }
 }
 
-async function readBoardResponse(response: Response): Promise<Board> {
+async function readBoardResponse(response: Response): Promise<BoardSnapshot> {
   if (!response.ok) {
     throw new Error(`Board request failed with status ${String(response.status)}`)
   }
@@ -69,7 +60,7 @@ async function readBoardResponse(response: Response): Promise<Board> {
   return parseBoard(payload)
 }
 
-export async function loadBoard(): Promise<Board> {
+export async function loadBoard(): Promise<BoardSnapshot> {
   const response = await fetch('/api/board', {
     cache: 'no-store',
     headers: { Accept: 'application/json' },
@@ -78,7 +69,7 @@ export async function loadBoard(): Promise<Board> {
   return readBoardResponse(response)
 }
 
-export async function saveBoard(snapshot: BoardSnapshot): Promise<Board> {
+export async function saveBoard(snapshot: BoardSnapshot): Promise<BoardSnapshot> {
   const response = await fetch('/api/board', {
     body: JSON.stringify(snapshot),
     headers: {

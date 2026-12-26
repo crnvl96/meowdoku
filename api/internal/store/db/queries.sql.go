@@ -11,75 +11,36 @@ import (
 )
 
 const getCurrentBoard = `-- name: GetCurrentBoard :one
-SELECT p.id, p.size, p.regions, b.cells
-FROM boards b
-JOIN puzzles p ON p.id = b.puzzle_id
-WHERE b.id = 1
+SELECT size, cells
+FROM boards
+WHERE id = 1
 `
 
 type GetCurrentBoardRow struct {
-	ID      string
-	Size    int64
-	Regions string
-	Cells   string
+	Size  int64
+	Cells string
 }
 
 func (q *Queries) GetCurrentBoard(ctx context.Context) (GetCurrentBoardRow, error) {
 	row := q.db.QueryRowContext(ctx, getCurrentBoard)
 	var i GetCurrentBoardRow
-	err := row.Scan(
-		&i.ID,
-		&i.Size,
-		&i.Regions,
-		&i.Cells,
-	)
+	err := row.Scan(&i.Size, &i.Cells)
 	return i, err
 }
 
 const insertBoardIfMissing = `-- name: InsertBoardIfMissing :exec
-INSERT OR IGNORE INTO boards (id, puzzle_id, cells, revision)
+INSERT OR IGNORE INTO boards (id, size, cells, revision)
 VALUES (1, ?, ?, 0)
 `
 
 type InsertBoardIfMissingParams struct {
-	PuzzleID string
-	Cells    string
+	Size  int64
+	Cells string
 }
 
 func (q *Queries) InsertBoardIfMissing(ctx context.Context, arg InsertBoardIfMissingParams) error {
-	_, err := q.db.ExecContext(ctx, insertBoardIfMissing, arg.PuzzleID, arg.Cells)
+	_, err := q.db.ExecContext(ctx, insertBoardIfMissing, arg.Size, arg.Cells)
 	return err
-}
-
-const insertPuzzleIfMissing = `-- name: InsertPuzzleIfMissing :exec
-INSERT OR IGNORE INTO puzzles (id, size, regions)
-VALUES (?, ?, ?)
-`
-
-type InsertPuzzleIfMissingParams struct {
-	ID      string
-	Size    int64
-	Regions string
-}
-
-func (q *Queries) InsertPuzzleIfMissing(ctx context.Context, arg InsertPuzzleIfMissingParams) error {
-	_, err := q.db.ExecContext(ctx, insertPuzzleIfMissing, arg.ID, arg.Size, arg.Regions)
-	return err
-}
-
-const replaceBoardIfDifferentPuzzle = `-- name: ReplaceBoardIfDifferentPuzzle :execresult
-UPDATE boards
-SET puzzle_id = ?1, cells = ?2, revision = revision + 1
-WHERE id = 1 AND puzzle_id <> ?1
-`
-
-type ReplaceBoardIfDifferentPuzzleParams struct {
-	PuzzleID string
-	Cells    string
-}
-
-func (q *Queries) ReplaceBoardIfDifferentPuzzle(ctx context.Context, arg ReplaceBoardIfDifferentPuzzleParams) (sql.Result, error) {
-	return q.db.ExecContext(ctx, replaceBoardIfDifferentPuzzle, arg.PuzzleID, arg.Cells)
 }
 
 const updateCurrentBoardCells = `-- name: UpdateCurrentBoardCells :execresult

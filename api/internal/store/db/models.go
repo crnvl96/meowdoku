@@ -6,13 +6,7 @@ package db
 
 type Board struct {
 	ID       int64
-	PuzzleID string
+	Size     int64
 	Cells    string
 	Revision int64
-}
-
-type Puzzle struct {
-	ID      string
-	Size    int64
-	Regions string
 }

@@ -15,8 +15,8 @@ const maxBoardBodyBytes = 1 << 20
 
 // BoardService provides the play use cases needed by the HTTP API.
 type BoardService interface {
-	CurrentBoard(ctx context.Context) (play.Snapshot, error)
-	SaveBoard(ctx context.Context, size int, cells []game.Cell) (play.Snapshot, error)
+	CurrentBoard(ctx context.Context) (game.Board, error)
+	SaveBoard(ctx context.Context, size int, cells []game.Cell) (game.Board, error)
 }
 
 type api struct {
@@ -24,9 +24,8 @@ type api struct {
 }
 
 type boardResponse struct {
-	Size   int         `json:"size"`
-	Cells  []game.Cell `json:"cells"`
-	Solved bool        `json:"solved"`
+	Size  int         `json:"size"`
+	Cells []game.Cell `json:"cells"`
 }
 
 type putBoardRequest struct {
@@ -53,12 +52,12 @@ func handleHealth(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *api) handleGetBoard(w http.ResponseWriter, r *http.Request) {
-	snapshot, err := a.service.CurrentBoard(r.Context())
+	board, err := a.service.CurrentBoard(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load board")
 		return
 	}
-	writeJSON(w, http.StatusOK, newBoardResponse(snapshot))
+	writeJSON(w, http.StatusOK, newBoardResponse(board))
 }
 
 func (a *api) handlePutBoard(w http.ResponseWriter, r *http.Request) {
@@ -76,26 +75,25 @@ func (a *api) handlePutBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	snapshot, err := a.service.SaveBoard(r.Context(), request.Size, request.Cells)
+	board, err := a.service.SaveBoard(r.Context(), request.Size, request.Cells)
 	if err != nil {
 		switch {
 		case errors.Is(err, play.ErrInvalidBoard):
 			writeError(w, http.StatusBadRequest, "invalid board")
 		case errors.Is(err, play.ErrBoardSizeMismatch):
-			writeError(w, http.StatusBadRequest, "board size does not match current puzzle")
+			writeError(w, http.StatusBadRequest, "board size does not match current board")
 		default:
 			writeError(w, http.StatusInternalServerError, "failed to save board")
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, newBoardResponse(snapshot))
+	writeJSON(w, http.StatusOK, newBoardResponse(board))
 }
 
-func newBoardResponse(snapshot play.Snapshot) boardResponse {
+func newBoardResponse(board game.Board) boardResponse {
 	return boardResponse{
-		Size:   snapshot.Board.Size,
-		Cells:  snapshot.Board.Cells,
-		Solved: snapshot.Solved,
+		Size:  board.Size,
+		Cells: board.Cells,
 	}
 }
 
