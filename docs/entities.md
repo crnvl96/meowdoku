@@ -47,7 +47,7 @@ A `RuleSet` is a pure rule evaluator, separate from both `Board` and `Puzzle`. I
 - one cat per region
 - no two cats touching, including diagonally
 
-It returns `Violation` values describing broken constraints and can determine whether a board is solved. The standard rules are used by the server to validate saved puzzle solutions and to compute the `solved` flag returned by the board API.
+It returns `Violation` values describing broken constraints and can determine whether a board is solved. The standard rules are used by the server's play service to validate saved puzzle solutions and to compute the `solved` flag returned by the board API.
 
 ### Supporting value objects
 

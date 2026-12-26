@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/crnvl96/meowdoku/api/internal/httpapi"
+	"github.com/crnvl96/meowdoku/api/internal/play"
 	"github.com/crnvl96/meowdoku/api/internal/store"
 )
 
@@ -40,9 +41,10 @@ func main() {
 		}
 	}()
 
+	playService := play.NewService(boardStore)
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           httpapi.NewHandler(boardStore),
+		Handler:           httpapi.NewHandler(playService),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

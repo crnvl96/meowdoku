@@ -5,22 +5,26 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/crnvl96/meowdoku/api/internal/game"
+	"github.com/crnvl96/meowdoku/api/internal/play"
 )
 
-type fakeStore struct {
-	puzzle  game.Puzzle
-	board   game.Board
-	loadErr error
-	saveErr error
-	saved   []game.Board
+type fakeBoardService struct {
+	snapshot   play.Snapshot
+	currentErr error
+	saveErr    error
+	savedSize  int
+	savedCells []game.Cell
+	saveCalls  int
 }
 
-func newFakeStore(t *testing.T) *fakeStore {
+func newFakeBoardService(t *testing.T) *fakeBoardService {
 	t.Helper()
 	puzzle, err := game.NewPuzzle(
 		"1x1-starter",
@@ -36,26 +40,37 @@ func newFakeStore(t *testing.T) *fakeStore {
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
-	return &fakeStore{puzzle: puzzle, board: board}
-}
-
-func (f *fakeStore) LoadBoard(context.Context) (game.Puzzle, game.Board, error) {
-	if f.loadErr != nil {
-		return game.Puzzle{}, game.Board{}, f.loadErr
+	return &fakeBoardService{
+		snapshot: play.Snapshot{Puzzle: puzzle, Board: board, Solved: false},
 	}
-	return f.puzzle, f.board, nil
 }
 
-func (f *fakeStore) SaveBoard(_ context.Context, board game.Board) error {
+func (f *fakeBoardService) CurrentBoard(context.Context) (play.Snapshot, error) {
+	if f.currentErr != nil {
+		return play.Snapshot{}, f.currentErr
+	}
+	return f.snapshot, nil
+}
+
+func (f *fakeBoardService) SaveBoard(
+	_ context.Context,
+	size int,
+	cells []game.Cell,
+) (play.Snapshot, error) {
+	f.saveCalls++
+	f.savedSize = size
+	f.savedCells = append([]game.Cell(nil), cells...)
 	if f.saveErr != nil {
-		return f.saveErr
+		return play.Snapshot{}, f.saveErr
 	}
-	f.board = board
-	f.saved = append(f.saved, board)
-	return nil
+	return f.snapshot, nil
 }
 
-func requestJSON(t *testing.T, handler http.Handler, method, path string, body string) *httptest.ResponseRecorder {
+func requestJSON(
+	t *testing.T,
+	handler http.Handler,
+	method, path, body string,
+) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewBufferString(body))
 	rec := httptest.NewRecorder()
@@ -78,8 +93,17 @@ func decodeBoardResponse(t *testing.T, rec *httptest.ResponseRecorder) boardResp
 	return body
 }
 
+func decodeErrorResponse(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	var body errorResponse
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode error response: %v", err)
+	}
+	return body.Error
+}
+
 func TestHealth(t *testing.T) {
-	rec := requestJSON(t, NewHandler(newFakeStore(t)), http.MethodGet, "/healthz", "")
+	rec := requestJSON(t, NewHandler(newFakeBoardService(t)), http.MethodGet, "/healthz", "")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -98,7 +122,7 @@ func TestHealth(t *testing.T) {
 }
 
 func TestHealthMethodNotAllowed(t *testing.T) {
-	rec := requestJSON(t, NewHandler(newFakeStore(t)), http.MethodPost, "/healthz", "")
+	rec := requestJSON(t, NewHandler(newFakeBoardService(t)), http.MethodPost, "/healthz", "")
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -106,15 +130,15 @@ func TestHealthMethodNotAllowed(t *testing.T) {
 }
 
 func TestNotFound(t *testing.T) {
-	rec := requestJSON(t, NewHandler(newFakeStore(t)), http.MethodGet, "/nope", "")
+	rec := requestJSON(t, NewHandler(newFakeBoardService(t)), http.MethodGet, "/nope", "")
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 	}
 }
 
-func TestGetBoardReturnsSeededState(t *testing.T) {
-	rec := requestJSON(t, NewHandler(newFakeStore(t)), http.MethodGet, "/api/board", "")
+func TestGetBoardReturnsServiceSnapshot(t *testing.T) {
+	rec := requestJSON(t, NewHandler(newFakeBoardService(t)), http.MethodGet, "/api/board", "")
 
 	body := decodeBoardResponse(t, rec)
 	if body.Size != 1 {
@@ -128,104 +152,132 @@ func TestGetBoardReturnsSeededState(t *testing.T) {
 	}
 }
 
-func TestPutBoardSavesAndEvaluatesRules(t *testing.T) {
-	store := newFakeStore(t)
-	handler := NewHandler(store)
+func TestPutBoardPassesPayloadAndReturnsServiceSnapshot(t *testing.T) {
+	service := newFakeBoardService(t)
+	solvedBoard, err := game.NewBoard(1, []game.Cell{{State: game.StateOccupied}})
+	if err != nil {
+		t.Fatalf("NewBoard() error = %v", err)
+	}
+	service.snapshot.Board = solvedBoard
+	service.snapshot.Solved = true
 
 	rec := requestJSON(
 		t,
-		handler,
-		http.MethodPut,
-		"/api/board",
-		`{"size":1,"cells":[{"state":"excluded"}]}`,
-	)
-	excluded := decodeBoardResponse(t, rec)
-	if excluded.Cells[0].State != game.StateExcluded {
-		t.Fatalf("state = %q, want %q", excluded.Cells[0].State, game.StateExcluded)
-	}
-	if excluded.Solved {
-		t.Fatal("excluded board reported solved")
-	}
-	if len(store.saved) != 1 || store.saved[0].Cells[0].State != game.StateExcluded {
-		t.Fatalf("saved boards = %v, want one excluded board", store.saved)
-	}
-
-	rec = requestJSON(
-		t,
-		handler,
+		NewHandler(service),
 		http.MethodPut,
 		"/api/board",
 		`{"size":1,"cells":[{"state":"occupied"}]}`,
 	)
-	occupied := decodeBoardResponse(t, rec)
-	if occupied.Cells[0].State != game.StateOccupied {
-		t.Fatalf("state = %q, want %q", occupied.Cells[0].State, game.StateOccupied)
-	}
-	if !occupied.Solved {
-		t.Fatal("occupied 1x1 board reported unsolved")
-	}
 
-	rec = requestJSON(t, handler, http.MethodGet, "/api/board", "")
-	loaded := decodeBoardResponse(t, rec)
-	if loaded.Cells[0].State != game.StateOccupied || !loaded.Solved {
-		t.Fatalf("GET after PUT = %+v, want occupied solved board", loaded)
+	body := decodeBoardResponse(t, rec)
+	if body.Size != 1 || len(body.Cells) != 1 || body.Cells[0].State != game.StateOccupied {
+		t.Fatalf("body = %+v, want size 1 with one occupied cell", body)
+	}
+	if !body.Solved {
+		t.Fatal("Solved = false, want true")
+	}
+	if service.saveCalls != 1 || service.savedSize != 1 {
+		t.Fatalf("SaveBoard() calls = %d size = %d, want 1 call for size 1", service.saveCalls, service.savedSize)
+	}
+	wantCells := []game.Cell{{State: game.StateOccupied}}
+	if !slices.Equal(service.savedCells, wantCells) {
+		t.Fatalf("saved cells = %v, want %v", service.savedCells, wantCells)
 	}
 }
 
-func TestPutBoardRejectsInvalidPayloads(t *testing.T) {
+func TestPutBoardRejectsMalformedPayloads(t *testing.T) {
 	tests := []struct {
 		name string
 		body string
 	}{
 		{name: "malformed json", body: `{`},
+		{name: "wrong field type", body: `{"size":"1","cells":[]}`},
 		{name: "unknown field", body: `{"size":1,"cells":[{"state":"unmarked"}],"extra":true}`},
 		{name: "trailing json", body: `{"size":1,"cells":[{"state":"unmarked"}]}{"size":1}`},
-		{name: "missing size", body: `{"cells":[{"state":"unmarked"}]}`},
-		{name: "wrong cell count", body: `{"size":1,"cells":[]}`},
-		{name: "invalid state", body: `{"size":1,"cells":[{"state":"sleeping"}]}`},
-		{name: "size mismatch", body: `{"size":2,"cells":[{"state":"unmarked"},{"state":"unmarked"},{"state":"unmarked"},{"state":"unmarked"}]}`},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			store := newFakeStore(t)
-			rec := requestJSON(t, NewHandler(store), http.MethodPut, "/api/board", test.body)
+			service := newFakeBoardService(t)
+			rec := requestJSON(t, NewHandler(service), http.MethodPut, "/api/board", test.body)
 
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
 			}
-			if len(store.saved) != 0 {
-				t.Fatalf("saved boards = %v, want none", store.saved)
+			if message := decodeErrorResponse(t, rec); message != "invalid request body" {
+				t.Fatalf("error = %q, want %q", message, "invalid request body")
+			}
+			if service.saveCalls != 0 {
+				t.Fatalf("SaveBoard() calls = %d, want 0", service.saveCalls)
 			}
 		})
 	}
 }
 
-func TestBoardStoreErrors(t *testing.T) {
-	store := newFakeStore(t)
-	store.loadErr = errors.New("load failed")
-	handler := NewHandler(store)
-
-	rec := requestJSON(t, handler, http.MethodGet, "/api/board", "")
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("GET status = %d, want %d", rec.Code, http.StatusInternalServerError)
+func TestPutBoardMapsServiceErrors(t *testing.T) {
+	tests := []struct {
+		name        string
+		err         error
+		wantStatus  int
+		wantMessage string
+	}{
+		{
+			name:        "invalid board",
+			err:         fmt.Errorf("%w: invalid cell state", play.ErrInvalidBoard),
+			wantStatus:  http.StatusBadRequest,
+			wantMessage: "invalid board",
+		},
+		{
+			name:        "size mismatch",
+			err:         play.ErrBoardSizeMismatch,
+			wantStatus:  http.StatusBadRequest,
+			wantMessage: "board size does not match current puzzle",
+		},
+		{
+			name:        "internal error",
+			err:         errors.New("save failed"),
+			wantStatus:  http.StatusInternalServerError,
+			wantMessage: "failed to save board",
+		},
 	}
 
-	rec = requestJSON(t, handler, http.MethodPut, "/api/board", `{"size":1,"cells":[{"state":"unmarked"}]}`)
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("PUT load status = %d, want %d", rec.Code, http.StatusInternalServerError)
-	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			service := newFakeBoardService(t)
+			service.saveErr = test.err
+			rec := requestJSON(
+				t,
+				NewHandler(service),
+				http.MethodPut,
+				"/api/board",
+				`{"size":1,"cells":[{"state":"unmarked"}]}`,
+			)
 
-	store.loadErr = nil
-	store.saveErr = errors.New("save failed")
-	rec = requestJSON(t, handler, http.MethodPut, "/api/board", `{"size":1,"cells":[{"state":"unmarked"}]}`)
+			if rec.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d; body = %s", rec.Code, test.wantStatus, rec.Body.String())
+			}
+			if message := decodeErrorResponse(t, rec); message != test.wantMessage {
+				t.Fatalf("error = %q, want %q", message, test.wantMessage)
+			}
+		})
+	}
+}
+
+func TestGetBoardMapsServiceError(t *testing.T) {
+	service := newFakeBoardService(t)
+	service.currentErr = errors.New("load failed")
+	rec := requestJSON(t, NewHandler(service), http.MethodGet, "/api/board", "")
+
 	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("PUT save status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if message := decodeErrorResponse(t, rec); message != "failed to load board" {
+		t.Fatalf("error = %q, want %q", message, "failed to load board")
 	}
 }
 
 func TestBoardMethodNotAllowed(t *testing.T) {
-	rec := requestJSON(t, NewHandler(newFakeStore(t)), http.MethodPost, "/api/board", "")
+	rec := requestJSON(t, NewHandler(newFakeBoardService(t)), http.MethodPost, "/api/board", "")
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)

@@ -8,18 +8,19 @@ import (
 	"net/http"
 
 	"github.com/crnvl96/meowdoku/api/internal/game"
+	"github.com/crnvl96/meowdoku/api/internal/play"
 )
 
 const maxBoardBodyBytes = 1 << 20
 
-// BoardStore loads and saves the current board and its puzzle.
-type BoardStore interface {
-	LoadBoard(ctx context.Context) (game.Puzzle, game.Board, error)
-	SaveBoard(ctx context.Context, board game.Board) error
+// BoardService provides the play use cases needed by the HTTP API.
+type BoardService interface {
+	CurrentBoard(ctx context.Context) (play.Snapshot, error)
+	SaveBoard(ctx context.Context, size int, cells []game.Cell) (play.Snapshot, error)
 }
 
 type api struct {
-	store BoardStore
+	service BoardService
 }
 
 type boardResponse struct {
@@ -38,8 +39,8 @@ type errorResponse struct {
 }
 
 // NewHandler returns the HTTP handler for the API.
-func NewHandler(store BoardStore) http.Handler {
-	server := &api{store: store}
+func NewHandler(service BoardService) http.Handler {
+	server := &api{service: service}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealth)
 	mux.HandleFunc("GET /api/board", server.handleGetBoard)
@@ -52,12 +53,12 @@ func handleHealth(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *api) handleGetBoard(w http.ResponseWriter, r *http.Request) {
-	puzzle, board, err := a.store.LoadBoard(r.Context())
+	snapshot, err := a.service.CurrentBoard(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load board")
 		return
 	}
-	writeJSON(w, http.StatusOK, newBoardResponse(puzzle, board))
+	writeJSON(w, http.StatusOK, newBoardResponse(snapshot))
 }
 
 func (a *api) handlePutBoard(w http.ResponseWriter, r *http.Request) {
@@ -75,32 +76,26 @@ func (a *api) handlePutBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	board, err := game.NewBoard(request.Size, request.Cells)
+	snapshot, err := a.service.SaveBoard(r.Context(), request.Size, request.Cells)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid board")
+		switch {
+		case errors.Is(err, play.ErrInvalidBoard):
+			writeError(w, http.StatusBadRequest, "invalid board")
+		case errors.Is(err, play.ErrBoardSizeMismatch):
+			writeError(w, http.StatusBadRequest, "board size does not match current puzzle")
+		default:
+			writeError(w, http.StatusInternalServerError, "failed to save board")
+		}
 		return
 	}
-	puzzle, _, err := a.store.LoadBoard(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to load board")
-		return
-	}
-	if board.Size != puzzle.Size {
-		writeError(w, http.StatusBadRequest, "board size does not match current puzzle")
-		return
-	}
-	if err := a.store.SaveBoard(r.Context(), board); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to save board")
-		return
-	}
-	writeJSON(w, http.StatusOK, newBoardResponse(puzzle, board))
+	writeJSON(w, http.StatusOK, newBoardResponse(snapshot))
 }
 
-func newBoardResponse(puzzle game.Puzzle, board game.Board) boardResponse {
+func newBoardResponse(snapshot play.Snapshot) boardResponse {
 	return boardResponse{
-		Size:   board.Size,
-		Cells:  board.Cells,
-		Solved: game.StandardRules().IsSolved(board, puzzle),
+		Size:   snapshot.Board.Size,
+		Cells:  snapshot.Board.Cells,
+		Solved: snapshot.Solved,
 	}
 }
 

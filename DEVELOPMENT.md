@@ -112,14 +112,16 @@ MEOWDOKU_API_URL=http://127.0.0.1:9090 pnpm dev
 
 ```text
 api/                 Go REST API + domain + SQLite store
-  internal/game/     Cell, Board, Puzzle, RuleSet
+  cmd/api/           Entry point and dependency wiring
+  internal/game/     Domain: Cell, Board, Puzzle, RuleSet
+  internal/play/     Play use cases and board snapshot coordination
   internal/store/    SQLite persistence, migrations, sqlc queries
   internal/store/db/ Generated sqlc code (do not edit by hand)
-  internal/httpapi/  HTTP handlers for /healthz and /api/board
+  internal/httpapi/  HTTP transport for /healthz and /api/board
 app/                 React + TypeScript + Vite frontend
   src/api/           Typed API client
-  src/components/    UI components
-  src/game/          Frontend cell model + state transitions
+  src/game/          Frontend cell model, puzzle factory, rules, validation
+  src/features/play/ Gameplay feature container, session hook, and components
   e2e/               agent-browser + Testcontainers E2E harness
 testdata/parity/     Shared JSON golden fixtures for TS/Go validation and rule parity
 docs/                Domain documentation
