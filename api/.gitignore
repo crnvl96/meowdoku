@@ -1,0 +1,7 @@
+# Build output
+/bin/
+
+# Runtime data
+/data/
+*.db
+*.db-*
