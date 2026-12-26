@@ -3,12 +3,18 @@ package game
 import (
 	"errors"
 	"fmt"
-	"math"
+)
+
+const (
+	// MinBoardSize is the smallest supported square board.
+	MinBoardSize = 4
+	// MaxBoardSize is the largest supported square board.
+	MaxBoardSize = 9
 )
 
 var (
-	// ErrInvalidBoardSize reports a board size that is not positive.
-	ErrInvalidBoardSize = errors.New("board size must be positive")
+	// ErrInvalidBoardSize reports a board size outside the supported range.
+	ErrInvalidBoardSize = errors.New("board size must be between 4 and 9")
 	// ErrInvalidCellCount reports a cell count that does not match size squared.
 	ErrInvalidCellCount = errors.New("board must contain size squared cells")
 	// ErrInvalidCellState reports a cell with an unknown state.
@@ -24,7 +30,7 @@ type Board struct {
 
 // NewBoard validates size and cells and returns a board that owns a copy of cells.
 func NewBoard(size int, cells []Cell) (Board, error) {
-	if size <= 0 || size > math.MaxInt/size {
+	if size < MinBoardSize || size > MaxBoardSize {
 		return Board{}, fmt.Errorf("%w: %d", ErrInvalidBoardSize, size)
 	}
 	expected := size * size

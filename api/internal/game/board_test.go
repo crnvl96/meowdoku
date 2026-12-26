@@ -6,26 +6,43 @@ import (
 	"testing"
 )
 
-func TestNewBoardOneCell(t *testing.T) {
-	board, err := NewBoard(1, []Cell{NewCell()})
-	if err != nil {
-		t.Fatalf("NewBoard() error = %v", err)
+func unmarkedCells(size int) []Cell {
+	cells := make([]Cell, size*size)
+	for index := range cells {
+		cells[index] = NewCell()
 	}
-	if board.Size != 1 {
-		t.Fatalf("Size = %d, want 1", board.Size)
+	return cells
+}
+
+func TestNewBoardAcceptsSupportedSizes(t *testing.T) {
+	if MinBoardSize != 4 || MaxBoardSize != 9 {
+		t.Fatalf("board size bounds = %d..%d, want 4..9", MinBoardSize, MaxBoardSize)
 	}
-	if len(board.Cells) != 1 {
-		t.Fatalf("len(Cells) = %d, want 1", len(board.Cells))
-	}
-	if board.Cells[0].State != StateUnmarked {
-		t.Fatalf("Cells[0].State = %q, want %q", board.Cells[0].State, StateUnmarked)
+	for size := MinBoardSize; size <= MaxBoardSize; size++ {
+		board, err := NewBoard(size, unmarkedCells(size))
+		if err != nil {
+			t.Fatalf("NewBoard(%d) error = %v", size, err)
+		}
+		if board.Size != size {
+			t.Fatalf("Size = %d, want %d", board.Size, size)
+		}
+		if len(board.Cells) != size*size {
+			t.Fatalf("len(Cells) = %d, want %d", len(board.Cells), size*size)
+		}
+		for index, cell := range board.Cells {
+			if cell.State != StateUnmarked {
+				t.Fatalf("Cells[%d].State = %q, want %q", index, cell.State, StateUnmarked)
+			}
+		}
 	}
 }
 
 func TestNewBoardAcceptsAllCellStates(t *testing.T) {
 	states := []CellState{StateUnmarked, StateExcluded, StateOccupied}
 	for _, state := range states {
-		board, err := NewBoard(1, []Cell{{State: state}})
+		cells := unmarkedCells(MinBoardSize)
+		cells[0] = Cell{State: state}
+		board, err := NewBoard(MinBoardSize, cells)
 		if err != nil {
 			t.Fatalf("NewBoard(%q) error = %v", state, err)
 		}
@@ -36,10 +53,7 @@ func TestNewBoardAcceptsAllCellStates(t *testing.T) {
 }
 
 func TestNewBoardSizeSquaredCells(t *testing.T) {
-	cells := make([]Cell, 8*8)
-	for index := range cells {
-		cells[index] = NewCell()
-	}
+	cells := unmarkedCells(8)
 
 	board, err := NewBoard(8, cells)
 	if err != nil {
@@ -54,8 +68,8 @@ func TestNewBoardSizeSquaredCells(t *testing.T) {
 }
 
 func TestNewBoardCopiesCells(t *testing.T) {
-	cells := []Cell{NewCell()}
-	board, err := NewBoard(1, cells)
+	cells := unmarkedCells(MinBoardSize)
+	board, err := NewBoard(MinBoardSize, cells)
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
@@ -67,7 +81,7 @@ func TestNewBoardCopiesCells(t *testing.T) {
 }
 
 func TestNewBoardRejectsInvalidSize(t *testing.T) {
-	for _, size := range []int{0, -1, -8} {
+	for _, size := range []int{0, -1, -8, MinBoardSize - 1, MaxBoardSize + 1} {
 		_, err := NewBoard(size, nil)
 		if !errors.Is(err, ErrInvalidBoardSize) {
 			t.Fatalf("NewBoard(%d) error = %v, want %v", size, err, ErrInvalidBoardSize)
@@ -84,14 +98,19 @@ func TestNewBoardRejectsOverflowingSize(t *testing.T) {
 }
 
 func TestNewBoardRejectsWrongCellCount(t *testing.T) {
+	validCells := unmarkedCells(MinBoardSize)
 	tests := []struct {
 		name  string
 		size  int
 		cells []Cell
 	}{
-		{name: "too few", size: 2, cells: []Cell{NewCell(), NewCell(), NewCell()}},
-		{name: "too many", size: 1, cells: []Cell{NewCell(), NewCell()}},
-		{name: "empty", size: 1, cells: nil},
+		{name: "too few", size: MinBoardSize, cells: validCells[:len(validCells)-1]},
+		{
+			name:  "too many",
+			size:  MinBoardSize,
+			cells: append(unmarkedCells(MinBoardSize), NewCell()),
+		},
+		{name: "empty", size: MaxBoardSize, cells: nil},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -103,12 +122,9 @@ func TestNewBoardRejectsWrongCellCount(t *testing.T) {
 }
 
 func TestNewBoardRejectsInvalidCellState(t *testing.T) {
-	_, err := NewBoard(2, []Cell{
-		NewCell(),
-		NewCell(),
-		NewCell(),
-		{State: "sleeping"},
-	})
+	cells := unmarkedCells(MinBoardSize)
+	cells[3] = Cell{State: "sleeping"}
+	_, err := NewBoard(MinBoardSize, cells)
 	if !errors.Is(err, ErrInvalidCellState) {
 		t.Fatalf("NewBoard() error = %v, want %v", err, ErrInvalidCellState)
 	}

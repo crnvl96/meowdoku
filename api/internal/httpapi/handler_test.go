@@ -24,9 +24,17 @@ type fakeBoardService struct {
 	saveCalls  int
 }
 
+func unmarkedCells(size int) []game.Cell {
+	cells := make([]game.Cell, size*size)
+	for index := range cells {
+		cells[index] = game.NewCell()
+	}
+	return cells
+}
+
 func newFakeBoardService(t *testing.T) *fakeBoardService {
 	t.Helper()
-	board, err := game.NewBoard(1, []game.Cell{game.NewCell()})
+	board, err := game.NewBoard(game.MinBoardSize, unmarkedCells(game.MinBoardSize))
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
@@ -129,40 +137,53 @@ func TestGetBoardReturnsServiceBoard(t *testing.T) {
 	rec := requestJSON(t, NewHandler(newFakeBoardService(t)), http.MethodGet, "/api/board", "")
 
 	body := decodeBoardResponse(t, rec)
-	if body.Size != 1 {
-		t.Fatalf("Size = %d, want 1", body.Size)
+	if body.Size != game.MinBoardSize {
+		t.Fatalf("Size = %d, want %d", body.Size, game.MinBoardSize)
 	}
-	if len(body.Cells) != 1 || body.Cells[0].State != game.StateUnmarked {
-		t.Fatalf("Cells = %v, want one unmarked cell", body.Cells)
+	if len(body.Cells) != game.MinBoardSize*game.MinBoardSize ||
+		body.Cells[0].State != game.StateUnmarked {
+		t.Fatalf("Cells = %v, want %d unmarked cells", body.Cells, game.MinBoardSize*game.MinBoardSize)
 	}
 }
 
 func TestPutBoardPassesPayloadAndReturnsServiceBoard(t *testing.T) {
 	service := newFakeBoardService(t)
-	occupiedBoard, err := game.NewBoard(1, []game.Cell{{State: game.StateOccupied}})
+	occupiedCells := unmarkedCells(game.MinBoardSize)
+	occupiedCells[0] = game.Cell{State: game.StateOccupied}
+	occupiedBoard, err := game.NewBoard(game.MinBoardSize, occupiedCells)
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
 	service.board = occupiedBoard
+	payload, err := json.Marshal(occupiedBoard)
+	if err != nil {
+		t.Fatalf("Marshal() error = %v", err)
+	}
 
 	rec := requestJSON(
 		t,
 		NewHandler(service),
 		http.MethodPut,
 		"/api/board",
-		`{"size":1,"cells":[{"state":"occupied"}]}`,
+		string(payload),
 	)
 
 	body := decodeBoardResponse(t, rec)
-	if body.Size != 1 || len(body.Cells) != 1 || body.Cells[0].State != game.StateOccupied {
-		t.Fatalf("body = %+v, want size 1 with one occupied cell", body)
+	if body.Size != game.MinBoardSize ||
+		len(body.Cells) != game.MinBoardSize*game.MinBoardSize ||
+		body.Cells[0].State != game.StateOccupied {
+		t.Fatalf("body = %+v, want minimum-size board with one occupied cell", body)
 	}
-	if service.saveCalls != 1 || service.savedSize != 1 {
-		t.Fatalf("SaveBoard() calls = %d size = %d, want 1 call for size 1", service.saveCalls, service.savedSize)
+	if service.saveCalls != 1 || service.savedSize != game.MinBoardSize {
+		t.Fatalf(
+			"SaveBoard() calls = %d size = %d, want 1 call for size %d",
+			service.saveCalls,
+			service.savedSize,
+			game.MinBoardSize,
+		)
 	}
-	wantCells := []game.Cell{{State: game.StateOccupied}}
-	if !slices.Equal(service.savedCells, wantCells) {
-		t.Fatalf("saved cells = %v, want %v", service.savedCells, wantCells)
+	if !slices.Equal(service.savedCells, occupiedCells) {
+		t.Fatalf("saved cells = %v, want %v", service.savedCells, occupiedCells)
 	}
 }
 
@@ -172,9 +193,9 @@ func TestPutBoardRejectsMalformedPayloads(t *testing.T) {
 		body string
 	}{
 		{name: "malformed json", body: `{`},
-		{name: "wrong field type", body: `{"size":"1","cells":[]}`},
-		{name: "unknown field", body: `{"size":1,"cells":[{"state":"unmarked"}],"extra":true}`},
-		{name: "trailing json", body: `{"size":1,"cells":[{"state":"unmarked"}]}{"size":1}`},
+		{name: "wrong field type", body: `{"size":"4","cells":[]}`},
+		{name: "unknown field", body: `{"size":4,"cells":[{"state":"unmarked"}],"extra":true}`},
+		{name: "trailing json", body: `{"size":4,"cells":[{"state":"unmarked"}]}{"size":4}`},
 	}
 
 	for _, test := range tests {
@@ -196,6 +217,12 @@ func TestPutBoardRejectsMalformedPayloads(t *testing.T) {
 }
 
 func TestPutBoardMapsServiceErrors(t *testing.T) {
+	payload, err := json.Marshal(
+		game.Board{Size: game.MinBoardSize, Cells: unmarkedCells(game.MinBoardSize)},
+	)
+	if err != nil {
+		t.Fatalf("Marshal() error = %v", err)
+	}
 	tests := []struct {
 		name        string
 		err         error
@@ -231,7 +258,7 @@ func TestPutBoardMapsServiceErrors(t *testing.T) {
 				NewHandler(service),
 				http.MethodPut,
 				"/api/board",
-				`{"size":1,"cells":[{"state":"unmarked"}]}`,
+				string(payload),
 			)
 
 			if rec.Code != test.wantStatus {

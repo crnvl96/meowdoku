@@ -11,7 +11,7 @@ Place cats on the board so that:
 - every region has exactly one cat;
 - no two cats touch each other, not even diagonally.
 
-The puzzle is solved when all four conditions are true. A size-4 board, for example, needs four cats.
+The puzzle is solved when all four conditions are true. The default size-8 board needs eight cats.
 
 ## Cells and marks
 

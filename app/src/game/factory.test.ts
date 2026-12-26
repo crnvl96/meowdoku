@@ -18,8 +18,8 @@ function expectValidPuzzle(size: number): void {
 }
 
 describe('factory', (): void => {
-  it('uses a 4x4 board by default', (): void => {
-    expect(BOARD_SIZE).toBe(4)
+  it('uses an 8x8 board by default', (): void => {
+    expect(BOARD_SIZE).toBe(8)
   })
 
   it('generates an unmarked board of the requested size', (): void => {
@@ -27,24 +27,28 @@ describe('factory', (): void => {
       cells: Array.from({ length: 16 }, () => ({ state: 'unmarked' })),
       size: 4,
     })
-    expect(createBoard(2)).toEqual({
-      cells: Array.from({ length: 4 }, () => ({ state: 'unmarked' })),
-      size: 2,
+    expect(createBoard(9)).toEqual({
+      cells: Array.from({ length: 81 }, () => ({ state: 'unmarked' })),
+      size: 9,
     })
   })
 
-  it('generates the 4x4 starter puzzle', (): void => {
-    expect(createPuzzle(4)).toEqual({
-      regions: [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3],
-      size: 4,
+  it('generates the 8x8 starter puzzle', (): void => {
+    expect(createPuzzle(8)).toEqual({
+      regions: [
+        0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 3,
+        3, 4, 4, 4, 4, 5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 6, 6, 6, 6, 7, 7,
+        7, 7,
+      ],
+      size: 8,
     })
   })
 
-  it.each([1, 4, 5, 6, 9])('generates regions for size %d', (size): void => {
+  it.each([4, 5, 6, 7, 8, 9])('generates regions for size %d', (size): void => {
     expectValidPuzzle(size)
   })
 
-  it.each([0, -1, 1.5, Number.NaN])('rejects invalid size %s', (size): void => {
+  it.each([0, 1, 2, 3, 10, -1, 1.5, Number.NaN])('rejects invalid size %s', (size): void => {
     expect(() => createBoard(size)).toThrow('Invalid board size')
     expect(() => createPuzzle(size)).toThrow('Invalid board size')
   })

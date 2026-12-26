@@ -704,7 +704,7 @@ async function fetchBoardState(apiBaseUrl: string): Promise<BoardState> {
   return parseBoardState(payload)
 }
 
-const boardSize = 4
+const boardSize = 8
 const emptyBoardStates: ReadonlyArray<string> = Array.from(
   { length: boardSize * boardSize },
   () => 'unmarked',
@@ -760,7 +760,9 @@ try {
   console.log(`✓ API container ready at ${apiBaseUrl}`)
 
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'seeded board')
-  console.log('✓ GET /api/board serves the seeded 4x4 board from the API container')
+  console.log(
+    `✓ GET /api/board serves the seeded ${String(boardSize)}x${String(boardSize)} board from the API container`,
+  )
 
   previewServer = spawn(
     process.execPath,
@@ -900,17 +902,17 @@ try {
   waitForCell('Row 1, column 4: unmarked cell')
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'slide cleanup save')
 
-  touchSlideCells(4, 7)
+  touchSlideCells(8, 11)
   waitForCell('Row 2, column 1: excluded cell')
   waitForCell('Row 2, column 4: excluded cell')
   await waitForBoardState(
     apiBaseUrl,
-    boardStatesWithStates({ 4: 'excluded', 5: 'excluded', 6: 'excluded', 7: 'excluded' }),
+    boardStatesWithStates({ 8: 'excluded', 9: 'excluded', 10: 'excluded', 11: 'excluded' }),
     'touch slide save',
   )
   console.log('✓ touch slide toggles every crossed empty cell to X')
 
-  touchSlideCells(4, 7)
+  touchSlideCells(8, 11)
   waitForCell('Row 2, column 1: unmarked cell')
   waitForCell('Row 2, column 4: unmarked cell')
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'touch slide clear save')

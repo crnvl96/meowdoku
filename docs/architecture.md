@@ -16,7 +16,7 @@ flowchart LR
 
 The app is responsible for the game experience:
 
-- **Owns puzzle and board setup.** `createBoard(4)` creates the initial unmarked board, and the local puzzle regions are generated from the current board size with `createPuzzle(board.size)`.
+- **Owns puzzle and board setup.** `createBoard(8)` creates the initial unmarked board, the factory validates sizes from 4 to 9, and the local puzzle regions are generated from the current board size with `createPuzzle(board.size)`.
 - **Runs the play session.** Tap or click a cell to toggle between `clear` and `X`; press and slide across cells to toggle each newly crossed cell between clear and X without touching cats; double-tap or double-click places or removes a cat. Touch double-taps and slides are recognized directly from pointer events for iOS Safari, and keyboard controls are available as well.
 - **Evaluates rules locally.** `evaluateBoard` runs once per board state and drives violation highlighting, status messages, progress, and the solved state immediately.
 - **Renders feedback.** `Board`, `Cell`, and `GameStatus` display regions, marks, violations, progress, and the solved state.
@@ -29,8 +29,8 @@ The server owns durable state and structural validation:
 
 - **HTTP transport (`internal/httpapi`).** Serves `GET /healthz`, `GET /api/board`, and `PUT /api/board`; decodes requests, maps known errors to `400`/`500`, and writes JSON responses.
 - **Board use cases (`internal/play`).** Loads the current board, validates a submitted board's structure and that its size matches the current board size, and persists it.
-- **Domain (`internal/game`).** Defines `Cell` states and `Board` structural validation. The server does not evaluate game rules or compute `solved`.
-- **Persistence (`internal/store`).** Seeds the 4×4 unmarked board in SQLite on startup, then loads and updates the singleton board row, persisting its size and cells together. Queries are generated with `sqlc`.
+- **Domain (`internal/game`).** Defines `Cell` states and `Board` structural validation, including board sizes from 4 to 9. The server does not evaluate game rules or compute `solved`.
+- **Persistence (`internal/store`).** Seeds the 8×8 unmarked board in SQLite on startup, then loads and updates the singleton board row, persisting its size and cells together. Queries are generated with `sqlc`.
 
 ## Current data flow
 

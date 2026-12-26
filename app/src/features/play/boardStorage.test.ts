@@ -7,10 +7,9 @@ const board: BoardSnapshot = {
   cells: [
     { state: 'occupied' },
     { state: 'excluded' },
-    { state: 'unmarked' },
-    { state: 'unmarked' },
+    ...Array.from({ length: 14 }, () => ({ state: 'unmarked' as const })),
   ],
-  size: 2,
+  size: 4,
 }
 
 beforeEach((): void => {
@@ -43,7 +42,16 @@ describe('boardStorage', (): void => {
     ['string', '"board"'],
     ['missing pending', JSON.stringify({ cells: board.cells, size: board.size })],
     ['invalid pending', JSON.stringify({ cells: board.cells, pending: 'yes', size: board.size })],
-    ['invalid board', JSON.stringify({ cells: [{ state: 'sleeping' }], pending: false, size: 1 })],
+    ['size below minimum', JSON.stringify({ cells: board.cells, pending: false, size: 3 })],
+    ['size above maximum', JSON.stringify({ cells: board.cells, pending: false, size: 10 })],
+    [
+      'invalid board',
+      JSON.stringify({
+        cells: [{ state: 'sleeping' }, ...board.cells.slice(1)],
+        pending: false,
+        size: board.size,
+      }),
+    ],
   ])('ignores an unreadable stored value: %s', (_name, raw): void => {
     window.localStorage.setItem(BOARD_STORAGE_KEY, raw)
 

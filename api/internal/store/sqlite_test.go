@@ -22,6 +22,14 @@ func openTestStore(t *testing.T, path string) *SQLite {
 	return store
 }
 
+func unmarkedCells(size int) []game.Cell {
+	cells := make([]game.Cell, size*size)
+	for index := range cells {
+		cells[index] = game.NewCell()
+	}
+	return cells
+}
+
 func TestOpenSQLiteSeedsStarterBoard(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "meowdoku.db")
 	store := openTestStore(t, path)
@@ -30,8 +38,8 @@ func TestOpenSQLiteSeedsStarterBoard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBoard() error = %v", err)
 	}
-	if board.Size != starterBoardSize || len(board.Cells) != starterBoardSize*starterBoardSize {
-		t.Fatalf("board = %+v, want size %d with %d cells", board, starterBoardSize, starterBoardSize*starterBoardSize)
+	if board.Size != 8 || len(board.Cells) != 64 {
+		t.Fatalf("board = %+v, want size 8 with 64 cells", board)
 	}
 	for index, cell := range board.Cells {
 		if cell.State != game.StateUnmarked {
@@ -47,12 +55,9 @@ func TestSaveBoardPersistsAcrossReopen(t *testing.T) {
 		t.Fatalf("OpenSQLite() error = %v", err)
 	}
 
-	cells := make([]game.Cell, 4)
-	for index := range cells {
-		cells[index] = game.NewCell()
-	}
+	cells := unmarkedCells(4)
 	cells[0] = game.Cell{State: game.StateOccupied}
-	board, err := game.NewBoard(2, cells)
+	board, err := game.NewBoard(4, cells)
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
@@ -77,8 +82,8 @@ func TestSaveBoardPersistsAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBoard() error = %v", err)
 	}
-	if loaded.Size != 2 || len(loaded.Cells) != 4 {
-		t.Fatalf("loaded board = %+v, want size 2 with 4 cells", loaded)
+	if loaded.Size != 4 || len(loaded.Cells) != 16 {
+		t.Fatalf("loaded board = %+v, want size 4 with 16 cells", loaded)
 	}
 	if loaded.Cells[0].State != game.StateOccupied {
 		t.Fatalf("loaded state = %q, want %q", loaded.Cells[0].State, game.StateOccupied)
@@ -88,11 +93,23 @@ func TestSaveBoardPersistsAcrossReopen(t *testing.T) {
 func TestSaveBoardRejectsInvalidBoard(t *testing.T) {
 	store := openTestStore(t, filepath.Join(t.TempDir(), "meowdoku.db"))
 
+	invalidCells := unmarkedCells(game.MinBoardSize)
+	invalidCells[0] = game.Cell{State: "sleeping"}
 	tests := []struct {
 		name  string
 		board game.Board
 		want  error
 	}{
+		{
+			name:  "size below minimum",
+			board: game.Board{Size: game.MinBoardSize - 1},
+			want:  game.ErrInvalidBoardSize,
+		},
+		{
+			name:  "size above maximum",
+			board: game.Board{Size: game.MaxBoardSize + 1},
+			want:  game.ErrInvalidBoardSize,
+		},
 		{
 			name:  "invalid size",
 			board: game.Board{Size: 0},
@@ -100,7 +117,7 @@ func TestSaveBoardRejectsInvalidBoard(t *testing.T) {
 		},
 		{
 			name:  "invalid cell state",
-			board: game.Board{Size: 1, Cells: []game.Cell{{State: "sleeping"}}},
+			board: game.Board{Size: game.MinBoardSize, Cells: invalidCells},
 			want:  game.ErrInvalidCellState,
 		},
 	}

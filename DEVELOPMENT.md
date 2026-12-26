@@ -82,12 +82,16 @@ Example save request:
 curl -X PUT http://127.0.0.1:8080/api/board \
   -H 'Content-Type: application/json' \
   -d '{
-    "size": 4,
+    "size": 8,
     "cells": [
-      {"state": "excluded"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
-      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
-      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
-      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}
+      {"state": "excluded"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
+      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
+      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
+      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
+      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
+      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
+      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"},
+      {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}, {"state": "unmarked"}
     ]
   }'
 ```

@@ -2,7 +2,7 @@ import type { BoardSnapshot } from './board'
 import { isValidBoardSize } from './board'
 import { createCell } from './cell'
 
-export const BOARD_SIZE = 4
+export const BOARD_SIZE = 8
 
 export type Puzzle = {
   readonly size: number

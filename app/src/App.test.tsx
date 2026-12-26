@@ -21,19 +21,20 @@ vi.mock('./api/board', async (importOriginal) => {
 const loadBoardMock = vi.mocked(loadBoard)
 const saveBoardMock = vi.mocked(saveBoard)
 
-const unmarkedCells: ReadonlyArray<Cell> = Array.from({ length: 16 }, () => ({
+const boardSize = 8
+const unmarkedCells: ReadonlyArray<Cell> = Array.from({ length: boardSize * boardSize }, () => ({
   state: 'unmarked',
 }))
 
 const unmarkedSnapshot: BoardSnapshot = {
   cells: unmarkedCells,
-  size: 4,
+  size: boardSize,
 }
 
 function snapshotWithFirstCell(state: CellState): BoardSnapshot {
   return {
     cells: unmarkedCells.map((cell, index) => (index === 0 ? { state } : cell)),
-    size: 4,
+    size: boardSize,
   }
 }
 
@@ -43,12 +44,17 @@ function snapshotWithStates(states: Readonly<Record<number, CellState>>): BoardS
       const state = states[index]
       return state === undefined ? { ...cell } : { state }
     }),
-    size: 4,
+    size: boardSize,
   }
 }
 
-function getFirstRowCells(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
-  return screen.getAllByRole('button') as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]
+function getCells(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
+  return screen.getAllByRole('button').slice(0, 4) as [
+    HTMLElement,
+    HTMLElement,
+    HTMLElement,
+    HTMLElement,
+  ]
 }
 
 function snapshotWithCats(
@@ -56,9 +62,9 @@ function snapshotWithCats(
 ): BoardSnapshot {
   const cells = unmarkedCells.map((cell) => ({ ...cell }))
   for (const [row, col] of positions) {
-    cells[row * 4 + col] = { state: 'occupied' }
+    cells[row * boardSize + col] = { state: 'occupied' }
   }
-  return { cells, size: 4 }
+  return { cells, size: boardSize }
 }
 
 beforeEach((): void => {
@@ -82,16 +88,16 @@ async function settlePromises(): Promise<void> {
 }
 
 describe('App', (): void => {
-  it('renders a 4x4 board and an accessible page heading', async (): Promise<void> => {
+  it('renders an 8x8 board and an accessible page heading', async (): Promise<void> => {
     render(<App />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Meowdoku' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(16)
+    expect(screen.getAllByRole('button')).toHaveLength(64)
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Row 4, column 4: unmarked cell' }),
+      screen.getByRole('button', { name: 'Row 8, column 8: unmarked cell' }),
     ).toBeInTheDocument()
     await waitFor(() => {
       expect(loadBoardMock).toHaveBeenCalledTimes(1)
@@ -165,7 +171,7 @@ describe('App', (): void => {
     loadBoardMock.mockResolvedValue(initial)
     render(<App />)
     await screen.findByRole('button', { name: 'Row 1, column 2: cell with a cat' })
-    const [first, second, third, fourth] = getFirstRowCells()
+    const [first, second, third, fourth] = getCells()
     const mouse = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' }
 
     fireEvent.pointerDown(first, mouse)
@@ -239,7 +245,7 @@ describe('App', (): void => {
     await waitFor(() => {
       expect(loadBoardMock).toHaveBeenCalledTimes(1)
     })
-    const [first, second] = getFirstRowCells()
+    const [first, second] = getCells()
     const touch = { button: 0, isPrimary: true, pointerId: 2, pointerType: 'touch' }
 
     fireEvent.pointerDown(first, touch)
@@ -318,7 +324,7 @@ describe('App', (): void => {
     expect(firstCell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-0)')
 
     const regionOneCell = screen.getByRole('button', {
-      name: 'Row 1, column 3: unmarked cell',
+      name: 'Row 1, column 5: unmarked cell',
     })
     expect(regionOneCell.style.getPropertyValue('--cell-region-color')).toBe(
       'var(--color-region-1)',
@@ -327,14 +333,14 @@ describe('App', (): void => {
 
   it('derives the local puzzle regions from the loaded board size', async (): Promise<void> => {
     loadBoardMock.mockResolvedValue({
-      cells: Array.from({ length: 9 }, () => ({ state: 'unmarked' })),
-      size: 3,
+      cells: Array.from({ length: 25 }, () => ({ state: 'unmarked' })),
+      size: 5,
     })
 
     render(<App />)
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button')).toHaveLength(9)
+      expect(screen.getAllByRole('button')).toHaveLength(25)
     })
     const thirdCell = screen.getByRole('button', { name: 'Row 1, column 3: unmarked cell' })
     expect(thirdCell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-0)')
@@ -344,7 +350,7 @@ describe('App', (): void => {
     loadBoardMock.mockResolvedValue(
       snapshotWithCats([
         [0, 1],
-        [0, 3],
+        [0, 4],
       ]),
     )
 
@@ -354,7 +360,7 @@ describe('App', (): void => {
       name: 'Row 1, column 2: cell with a cat, breaks a rule',
     })
     const secondCat = screen.getByRole('button', {
-      name: 'Row 1, column 4: cell with a cat, breaks a rule',
+      name: 'Row 1, column 5: cell with a cat, breaks a rule',
     })
     expect(firstCat).toHaveAttribute('data-invalid', 'true')
     expect(secondCat).toHaveAttribute('data-invalid', 'true')
@@ -395,9 +401,9 @@ describe('App', (): void => {
 
     await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }))
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 4 cats placed.')
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 8 cats placed.')
 
-    await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }))
+    await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 5: unmarked cell' }))
     expect(
       screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat, breaks a rule' }),
     ).toBeInTheDocument()
@@ -409,9 +415,13 @@ describe('App', (): void => {
     loadBoardMock.mockResolvedValue(
       snapshotWithCats([
         [0, 1],
-        [1, 3],
+        [1, 5],
         [2, 0],
-        [3, 2],
+        [3, 4],
+        [4, 2],
+        [5, 6],
+        [6, 3],
+        [7, 7],
       ]),
     )
 
@@ -627,10 +637,7 @@ describe('App', (): void => {
     ).toBeInTheDocument()
 
     await act(async (): Promise<void> => {
-      resolveLoad?.({
-        cells: unmarkedCells.map((cell, index) => (index === 0 ? { state: 'occupied' } : cell)),
-        size: 4,
-      })
+      resolveLoad?.(snapshotWithFirstCell('occupied'))
       await pendingLoad
     })
 

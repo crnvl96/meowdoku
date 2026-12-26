@@ -22,6 +22,9 @@ type RawCell = {
 
 const CELL_STATE_VALUES: ReadonlyArray<string> = CELL_STATES
 
+export const MIN_BOARD_SIZE = 4
+export const MAX_BOARD_SIZE = 9
+
 function isRawBoard(value: unknown): value is RawBoard {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -35,7 +38,12 @@ function isCellState(value: unknown): value is CellState {
 }
 
 export function isValidBoardSize(size: unknown): size is number {
-  return typeof size === 'number' && Number.isInteger(size) && size > 0
+  return (
+    typeof size === 'number' &&
+    Number.isInteger(size) &&
+    size >= MIN_BOARD_SIZE &&
+    size <= MAX_BOARD_SIZE
+  )
 }
 
 export function cellPosition(index: number, size: number): BoardPosition {

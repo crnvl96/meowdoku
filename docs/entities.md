@@ -20,7 +20,7 @@ A `Board` is the current play state. It owns a square grid of `Size × Size` cel
 
 The board:
 
-- enforces structural invariants: positive size, exactly `N²` cells, and valid cell states
+- enforces structural invariants: size between 4 and 9, exactly `N²` cells, and valid cell states
 - preserves cell order and positions
 - is the unit persisted in SQLite and sent through `GET/PUT /api/board`
 
