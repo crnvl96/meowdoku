@@ -26,8 +26,8 @@ sudo tailscale serve --bg --https=8445 http://127.0.0.1:8084
 Updates:
 
 ```sh
-cd /docker/meowdoku/src && sudo git pull
-cd /docker/meowdoku && sudo docker compose up -d --build
+sudo git -C /docker/meowdoku/src pull
+sudo bash -c 'cd /docker/meowdoku && docker compose up -d --build'
 ```
 
 The SQLite database is persisted in the `meowdoku_api-data` volume. The frontend service worker
