@@ -29,7 +29,7 @@ Implemented in
 [`app/src/features/play/sessionMachine.ts`](../app/src/features/play/sessionMachine.ts) and driven
 by [`useGameSession.ts`](../app/src/features/play/useGameSession.ts).
 
-The session has two explicit regions:
+The session has three explicit regions:
 
 - **Load phase:** `restoring` → `loading` → `ready`. A late `loadSucceeded` response is ignored
   once an edit has moved the phase to `ready`. `mount` reissues a load while `loading` so React
@@ -40,12 +40,19 @@ The session has two explicit regions:
     from a cached `pending: true` snapshot).
   - `saving(inFlight, queued)` — one save is in flight; the latest edit while saving is kept as
     `queued` and sent after the in-flight save settles.
+- **Edit batch:** `idle` or `editing(snapshot | undefined)`. Pointer presses open a batch; each
+  crossed cell updates the local board and the batch snapshot without touching local storage or
+  the network. Releasing, cancelling, or blurring commits the final snapshot as one cache/save
+  operation (or queues it behind an in-flight save). A press that produced no cell change, such as
+  pressing a cat, commits nothing.
 
 | Event | Effect |
 | --- | --- |
 | `mount` | Starts the remote load, or retries a cached pending snapshot instead. |
-| `edit(snapshot)` | Caches the snapshot as pending and saves it immediately, or queues it if a save is in flight. Interrupts any load in progress. |
-| `retry` | Starts a save when the sync state is `pending` (app becomes visible or online). |
+| `beginEditBatch` | Opens an edit batch for a pointer press. |
+| `edit(snapshot)` | Stores the latest snapshot in the batch while editing; otherwise caches the snapshot as pending and saves it immediately, or queues it if a save is in flight. Interrupts any load in progress. |
+| `commitEditBatch` | Closes the batch and starts one save for its final snapshot, or queues it when a save is in flight; a batch with no change only closes. |
+| `retry` | Starts a save when idle and the sync state is `pending` (app becomes visible or online). |
 | `loadSucceeded(board)` | Applies and caches the loaded board only while the load phase is `loading`. |
 | `loadFailed` | Finishes the load phase without overwriting the local board. |
 | `saveSucceeded(snapshot)` | Marks the snapshot synced when nothing is queued, otherwise starts saving the queued snapshot. |

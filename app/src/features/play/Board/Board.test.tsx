@@ -41,21 +41,27 @@ function getCells(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
 type RenderBoardResult = {
   readonly onCellDoublePress: ReturnType<typeof vi.fn>
   readonly onCellPress: ReturnType<typeof vi.fn>
+  readonly onPressEnd: ReturnType<typeof vi.fn>
+  readonly onPressStart: ReturnType<typeof vi.fn>
 }
 
 function renderBoard(): RenderBoardResult {
   const onCellDoublePress = vi.fn()
   const onCellPress = vi.fn()
+  const onPressEnd = vi.fn()
+  const onPressStart = vi.fn()
   render(
     <Board
       board={board}
       invalidCells={new Set([1])}
       onCellDoublePress={onCellDoublePress}
       onCellPress={onCellPress}
+      onPressEnd={onPressEnd}
+      onPressStart={onPressStart}
       puzzle={puzzle}
     />,
   )
-  return { onCellDoublePress, onCellPress }
+  return { onCellDoublePress, onCellPress, onPressEnd, onPressStart }
 }
 
 afterEach((): void => {
@@ -109,11 +115,36 @@ describe('Board', (): void => {
     expect(onCellDoublePress).toHaveBeenCalledWith(1)
   })
 
+  it('brackets pointer presses with start and end notifications', (): void => {
+    const { onPressEnd, onPressStart } = renderBoard()
+    const cells = getCells()
+
+    fireEvent.pointerDown(cells[0], { ...mousePointer, isPrimary: false })
+    expect(onPressStart).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(cells[0], mousePointer)
+    expect(onPressStart).toHaveBeenCalledTimes(1)
+    expect(onPressEnd).not.toHaveBeenCalled()
+
+    fireEvent.pointerUp(cells[0], mousePointer)
+    expect(onPressEnd).toHaveBeenCalledTimes(1)
+
+    fireEvent.pointerDown(cells[0], mousePointer)
+    fireEvent.blur(window)
+    expect(onPressEnd).toHaveBeenCalledTimes(2)
+
+    fireEvent.pointerDown(cells[0], mousePointer)
+    fireEvent.pointerCancel(cells[0], mousePointer)
+    expect(onPressEnd).toHaveBeenCalledTimes(3)
+    expect(onPressStart).toHaveBeenCalledTimes(3)
+  })
+
   it('toggles each newly visited cell once while a pointer slides', (): void => {
-    const { onCellPress } = renderBoard()
+    const { onCellPress, onPressEnd, onPressStart } = renderBoard()
     const cells = getCells()
 
     fireEvent.pointerDown(cells[0], mousePointer)
+    expect(onPressStart).toHaveBeenCalledTimes(1)
     expect(onCellPress).toHaveBeenCalledTimes(1)
     expect(onCellPress).toHaveBeenLastCalledWith(0)
 
@@ -130,6 +161,7 @@ describe('Board', (): void => {
     expect(onCellPress.mock.calls).toEqual([[0], [1], [2], [3]])
 
     fireEvent.pointerUp(cells[3], mousePointer)
+    expect(onPressEnd).toHaveBeenCalledTimes(1)
     fireEvent.pointerMove(cells[0], mousePointer)
     expect(onCellPress).toHaveBeenCalledTimes(4)
   })

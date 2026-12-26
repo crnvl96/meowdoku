@@ -67,8 +67,10 @@ export type GestureEvent =
   | { readonly cell: number | undefined; readonly now: number; readonly type: 'doubleClick' }
 
 export type GestureAction =
+  | { readonly type: 'beginPress' }
   | { readonly cell: number; readonly type: 'pressCell' }
   | { readonly cell: number; readonly type: 'doublePressCell' }
+  | { readonly type: 'endPress' }
 
 export type GestureTransition = {
   readonly actions: ReadonlyArray<GestureAction>
@@ -119,7 +121,7 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
         visitedCells: new Set([event.cell]),
       }
       return {
-        actions: [{ cell: event.cell, type: 'pressCell' }],
+        actions: [{ type: 'beginPress' }, { cell: event.cell, type: 'pressCell' }],
         state: {
           ...state,
           pointer: { gesture, kind: 'pressing' },
@@ -181,7 +183,7 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
       }
       if (event.cancelled) {
         return {
-          actions: NO_ACTIONS,
+          actions: [{ type: 'endPress' }],
           state: {
             ...state,
             mouseSuppression,
@@ -192,7 +194,7 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
       }
       if (gesture.pointerType !== 'touch') {
         return {
-          actions: NO_ACTIONS,
+          actions: [{ type: 'endPress' }],
           state: {
             ...state,
             mouseSuppression,
@@ -202,7 +204,7 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
       }
       if (gesture.slid || event.releasedCell !== gesture.startCell) {
         return {
-          actions: NO_ACTIONS,
+          actions: [{ type: 'endPress' }],
           state: {
             ...state,
             mouseSuppression,
@@ -218,7 +220,7 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
         event.now - previousTap.at <= DOUBLE_TAP_WINDOW_MS
       ) {
         return {
-          actions: [{ cell: gesture.startCell, type: 'doublePressCell' }],
+          actions: [{ cell: gesture.startCell, type: 'doublePressCell' }, { type: 'endPress' }],
           state: {
             ...state,
             mouseSuppression,
@@ -228,7 +230,7 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
         }
       }
       return {
-        actions: NO_ACTIONS,
+        actions: [{ type: 'endPress' }],
         state: {
           ...state,
           mouseSuppression,
@@ -238,13 +240,20 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
       }
     }
     case 'blur': {
+      const idleState: GestureState = {
+        ...state,
+        pointer: { kind: 'idle' },
+        touchTap: { kind: 'idle' },
+      }
+      if (state.pointer.kind !== 'pressing') {
+        return {
+          actions: NO_ACTIONS,
+          state: idleState,
+        }
+      }
       return {
-        actions: NO_ACTIONS,
-        state: {
-          ...state,
-          pointer: { kind: 'idle' },
-          touchTap: { kind: 'idle' },
-        },
+        actions: [{ type: 'endPress' }],
+        state: idleState,
       }
     }
     case 'click': {

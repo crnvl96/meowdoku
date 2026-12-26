@@ -7,7 +7,8 @@ import { useGameSession } from './useGameSession'
 import styles from './PlayScreen.module.css'
 
 export function PlayScreen(): ReactElement {
-  const { board, doublePressCell, feedback, pressCell, puzzle } = useGameSession()
+  const { beginPress, board, doublePressCell, endPress, feedback, pressCell, puzzle } =
+    useGameSession()
 
   return (
     <div className={styles['play']}>
@@ -16,6 +17,8 @@ export function PlayScreen(): ReactElement {
         invalidCells={feedback.invalidCells}
         onCellDoublePress={doublePressCell}
         onCellPress={pressCell}
+        onPressEnd={endPress}
+        onPressStart={beginPress}
         puzzle={puzzle}
       />
       <GameStatus status={feedback.status} />

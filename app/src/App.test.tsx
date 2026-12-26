@@ -228,6 +228,7 @@ describe('App', (): void => {
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
     ).toBeInTheDocument()
+    expect(saveBoardMock).not.toHaveBeenCalled()
     fireEvent.pointerUp(fourth, mouse)
 
     const afterForwardSlide = snapshotWithStates({
@@ -236,6 +237,7 @@ describe('App', (): void => {
       3: 'excluded',
     })
     await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(1)
       expect(saveBoardMock).toHaveBeenLastCalledWith(afterForwardSlide)
       expect(readStoredBoard()).toEqual({ board: afterForwardSlide, pending: false })
     })
@@ -264,9 +266,31 @@ describe('App', (): void => {
 
     const afterReverseSlide = snapshotWithStates({ 1: 'occupied', 2: 'excluded' })
     await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(2)
       expect(saveBoardMock).toHaveBeenLastCalledWith(afterReverseSlide)
       expect(readStoredBoard()).toEqual({ board: afterReverseSlide, pending: false })
     })
+  })
+
+  it('leaves a cat untouched and skips saving when pressing and releasing on it', async (): Promise<void> => {
+    loadBoardMock.mockResolvedValue(snapshotWithFirstCell('occupied'))
+    render(<App />)
+    await screen.findByRole('button', { name: 'Row 1, column 1: cell with a cat' })
+    const [first] = getCells()
+    const mouse = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' }
+
+    fireEvent.pointerDown(first, mouse)
+    fireEvent.pointerMove(first, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+    ).toBeInTheDocument()
+    fireEvent.pointerUp(first, mouse)
+
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+    ).toBeInTheDocument()
+    await settlePromises()
+    expect(saveBoardMock).not.toHaveBeenCalled()
   })
 
   it('slides marks with touch and does not treat a swipe as a double tap', async (): Promise<void> => {

@@ -14,10 +14,12 @@ import type { SessionCommand, SessionEvent, SessionState } from './sessionMachin
 import { createSessionState, transitionSession } from './sessionMachine'
 
 export type GameSession = {
+  readonly beginPress: () => void
   readonly board: BoardSnapshot
+  readonly doublePressCell: (index: number) => void
+  readonly endPress: () => void
   readonly feedback: GameFeedback
   readonly pressCell: (index: number) => void
-  readonly doublePressCell: (index: number) => void
   readonly puzzle: Puzzle
 }
 
@@ -156,9 +158,19 @@ export function useGameSession(): GameSession {
     [updateCell],
   )
 
+  const beginPress = useCallback((): void => {
+    dispatch({ type: 'beginEditBatch' })
+  }, [dispatch])
+
+  const endPress = useCallback((): void => {
+    dispatch({ type: 'commitEditBatch' })
+  }, [dispatch])
+
   return {
+    beginPress,
     board,
     doublePressCell,
+    endPress,
     feedback: getGameFeedback(board, puzzle),
     pressCell,
     puzzle,

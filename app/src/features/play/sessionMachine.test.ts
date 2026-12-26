@@ -20,11 +20,13 @@ const boardC: BoardSnapshot = {
 }
 
 const readySynced: SessionState = {
+  batch: { kind: 'idle' },
   load: { phase: 'ready' },
   sync: { kind: 'synced' },
 }
 
 const loadingSynced: SessionState = {
+  batch: { kind: 'idle' },
   load: { phase: 'loading' },
   sync: { kind: 'synced' },
 }
@@ -32,6 +34,7 @@ const loadingSynced: SessionState = {
 describe('createSessionState', (): void => {
   it('starts restoring a server load when nothing is cached', (): void => {
     expect(createSessionState(null)).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'restoring' },
       sync: { kind: 'synced' },
     })
@@ -39,6 +42,7 @@ describe('createSessionState', (): void => {
 
   it('starts restoring a server load over a synced cache', (): void => {
     expect(createSessionState({ board: boardA, pending: false })).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'restoring' },
       sync: { kind: 'synced' },
     })
@@ -46,6 +50,7 @@ describe('createSessionState', (): void => {
 
   it('starts ready to retry a pending cached board without loading the server', (): void => {
     expect(createSessionState({ board: boardA, pending: true })).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { kind: 'pending', snapshot: boardA },
     })
@@ -73,6 +78,7 @@ describe('session machine mounting', (): void => {
     const result = transitionSession(state, { type: 'mount' })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     })
@@ -85,6 +91,7 @@ describe('session machine mounting', (): void => {
     expect(syncedResult.commands).toEqual([])
 
     const savingState: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     }
@@ -131,13 +138,21 @@ describe('session machine load events', (): void => {
 
 describe('session machine edits', (): void => {
   it.each([
-    ['restoring', { load: { phase: 'restoring' }, sync: { kind: 'synced' } } as SessionState],
+    [
+      'restoring',
+      {
+        batch: { kind: 'idle' },
+        load: { phase: 'restoring' },
+        sync: { kind: 'synced' },
+      } as SessionState,
+    ],
     ['loading', loadingSynced],
     ['ready', readySynced],
   ])('starts saving and caching an edit while %s', (_phase, state): void => {
     const result = transitionSession(state, { type: 'edit', snapshot: boardA })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     })
@@ -149,6 +164,7 @@ describe('session machine edits', (): void => {
 
   it('replaces a pending failed snapshot with a newer edit', (): void => {
     const pending: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { kind: 'pending', snapshot: boardA },
     }
@@ -156,6 +172,7 @@ describe('session machine edits', (): void => {
     const result = transitionSession(pending, { type: 'edit', snapshot: boardB })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardB, kind: 'saving', queued: undefined },
     })
@@ -167,6 +184,7 @@ describe('session machine edits', (): void => {
 
   it('queues newer edits while a save is in flight without starting another save', (): void => {
     const saving: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     }
@@ -174,6 +192,7 @@ describe('session machine edits', (): void => {
     const result = transitionSession(saving, { type: 'edit', snapshot: boardB })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: boardB },
     })
@@ -182,6 +201,7 @@ describe('session machine edits', (): void => {
 
   it('keeps only the latest queued edit while saving', (): void => {
     const saving: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: boardB },
     }
@@ -189,6 +209,7 @@ describe('session machine edits', (): void => {
     const result = transitionSession(saving, { type: 'edit', snapshot: boardC })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: boardC },
     })
@@ -196,9 +217,105 @@ describe('session machine edits', (): void => {
   })
 })
 
+describe('session machine edit batches', (): void => {
+  it('accumulates batched edits and saves one final snapshot on commit', (): void => {
+    const began = transitionSession(readySynced, { type: 'beginEditBatch' })
+    expect(began.state).toEqual({
+      batch: { kind: 'editing', snapshot: undefined },
+      load: { phase: 'ready' },
+      sync: { kind: 'synced' },
+    })
+    expect(began.commands).toEqual([])
+
+    const edited = transitionSession(began.state, { type: 'edit', snapshot: boardA })
+    expect(edited.state).toEqual({
+      batch: { kind: 'editing', snapshot: boardA },
+      load: { phase: 'ready' },
+      sync: { kind: 'synced' },
+    })
+    expect(edited.commands).toEqual([])
+
+    const editedAgain = transitionSession(edited.state, { type: 'edit', snapshot: boardB })
+    expect(editedAgain.state).toEqual({
+      batch: { kind: 'editing', snapshot: boardB },
+      load: { phase: 'ready' },
+      sync: { kind: 'synced' },
+    })
+    expect(editedAgain.commands).toEqual([])
+
+    const committed = transitionSession(editedAgain.state, { type: 'commitEditBatch' })
+    expect(committed.state).toEqual({
+      batch: { kind: 'idle' },
+      load: { phase: 'ready' },
+      sync: { inFlight: boardB, kind: 'saving', queued: undefined },
+    })
+    expect(committed.commands).toEqual([
+      { snapshot: boardB, type: 'cachePending' },
+      { snapshot: boardB, type: 'saveBoard' },
+    ])
+  })
+
+  it('does not save when a batch ends without a cell change', (): void => {
+    const began = transitionSession(loadingSynced, { type: 'beginEditBatch' })
+    const committed = transitionSession(began.state, { type: 'commitEditBatch' })
+
+    expect(committed.state).toEqual(loadingSynced)
+    expect(committed.commands).toEqual([])
+  })
+
+  it('lets the first batched edit invalidate an in-flight load', (): void => {
+    const began = transitionSession(loadingSynced, { type: 'beginEditBatch' })
+    const edited = transitionSession(began.state, { type: 'edit', snapshot: boardA })
+    expect(edited.state).toEqual({
+      batch: { kind: 'editing', snapshot: boardA },
+      load: { phase: 'ready' },
+      sync: { kind: 'synced' },
+    })
+
+    const lateLoad = transitionSession(edited.state, {
+      board: boardB,
+      type: 'loadSucceeded',
+    })
+    expect(lateLoad.state).toBe(edited.state)
+    expect(lateLoad.commands).toEqual([])
+  })
+
+  it('queues the final batch snapshot behind an in-flight save', (): void => {
+    const saving: SessionState = {
+      batch: { kind: 'idle' },
+      load: { phase: 'ready' },
+      sync: { inFlight: boardA, kind: 'saving', queued: undefined },
+    }
+    const began = transitionSession(saving, { type: 'beginEditBatch' })
+    const edited = transitionSession(began.state, { type: 'edit', snapshot: boardB })
+    expect(edited.state.sync).toEqual(saving.sync)
+
+    const committed = transitionSession(edited.state, { type: 'commitEditBatch' })
+    expect(committed.state).toEqual({
+      batch: { kind: 'idle' },
+      load: { phase: 'ready' },
+      sync: { inFlight: boardA, kind: 'saving', queued: boardB },
+    })
+    expect(committed.commands).toEqual([{ snapshot: boardB, type: 'cachePending' }])
+  })
+
+  it('ignores retry while an edit batch is open', (): void => {
+    const pending: SessionState = {
+      batch: { kind: 'editing', snapshot: boardB },
+      load: { phase: 'ready' },
+      sync: { kind: 'pending', snapshot: boardA },
+    }
+
+    const retried = transitionSession(pending, { type: 'retry' })
+    expect(retried.state).toBe(pending)
+    expect(retried.commands).toEqual([])
+  })
+})
+
 describe('session machine save events', (): void => {
   it('marks the snapshot synced after the last in-flight save succeeds', (): void => {
     const saving: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     }
@@ -211,6 +328,7 @@ describe('session machine save events', (): void => {
 
   it('starts saving the queued snapshot after the in-flight save succeeds', (): void => {
     const saving: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: boardB },
     }
@@ -218,6 +336,7 @@ describe('session machine save events', (): void => {
     const result = transitionSession(saving, { type: 'saveSucceeded', snapshot: boardA })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardB, kind: 'saving', queued: undefined },
     })
@@ -226,6 +345,7 @@ describe('session machine save events', (): void => {
 
   it('returns a failed save without a queued snapshot to pending', (): void => {
     const saving: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     }
@@ -233,6 +353,7 @@ describe('session machine save events', (): void => {
     const result = transitionSession(saving, { type: 'saveFailed', snapshot: boardA })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { kind: 'pending', snapshot: boardA },
     })
@@ -241,6 +362,7 @@ describe('session machine save events', (): void => {
 
   it('immediately saves the queued snapshot when an older save fails', (): void => {
     const saving: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: boardB },
     }
@@ -248,6 +370,7 @@ describe('session machine save events', (): void => {
     const result = transitionSession(saving, { type: 'saveFailed', snapshot: boardA })
 
     expect(result.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardB, kind: 'saving', queued: undefined },
     })
@@ -256,6 +379,7 @@ describe('session machine save events', (): void => {
 
   it('ignores save results for snapshots that are not in flight', (): void => {
     const saving: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     }
@@ -283,12 +407,14 @@ describe('session machine save events', (): void => {
 describe('session machine retry and offline flow', (): void => {
   it('only starts retrying saves from the pending state', (): void => {
     const pending: SessionState = {
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { kind: 'pending', snapshot: boardA },
     }
 
     const retried = transitionSession(pending, { type: 'retry' })
     expect(retried.state).toEqual({
+      batch: { kind: 'idle' },
       load: { phase: 'ready' },
       sync: { inFlight: boardA, kind: 'saving', queued: undefined },
     })
@@ -297,6 +423,7 @@ describe('session machine retry and offline flow', (): void => {
     for (const state of [
       readySynced,
       {
+        batch: { kind: 'idle' },
         load: { phase: 'ready' },
         sync: { inFlight: boardA, kind: 'saving', queued: boardB },
       } as SessionState,

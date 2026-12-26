@@ -14,6 +14,8 @@ export type BoardProps = {
   readonly invalidCells: ReadonlySet<number>
   readonly onCellDoublePress: (index: number) => void
   readonly onCellPress: (index: number) => void
+  readonly onPressEnd: () => void
+  readonly onPressStart: () => void
   readonly puzzle: Puzzle
 }
 
@@ -38,12 +40,16 @@ export function Board({
   invalidCells,
   onCellDoublePress,
   onCellPress,
+  onPressEnd,
+  onPressStart,
   puzzle,
 }: BoardProps): ReactElement {
   const { onClick, onDoubleClick, onPointerDown } = useBoardGestures(
     board.size,
     onCellPress,
     onCellDoublePress,
+    onPressStart,
+    onPressEnd,
   )
 
   return (

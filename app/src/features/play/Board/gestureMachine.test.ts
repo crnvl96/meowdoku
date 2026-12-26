@@ -54,7 +54,7 @@ describe('gesture machine pointer lifecycle', (): void => {
   it('enters pressing on a primary button press over a cell and presses that cell', (): void => {
     const result = transitionGesture(createGestureState(), pointerDown(3))
 
-    expect(result.actions).toEqual([{ cell: 3, type: 'pressCell' }])
+    expect(result.actions).toEqual([{ type: 'beginPress' }, { cell: 3, type: 'pressCell' }])
     expect(result.state.pointer).toEqual({
       gesture: {
         lastPoint: pointerPoint,
@@ -185,7 +185,7 @@ describe('gesture machine pointer lifecycle', (): void => {
       type: 'pointerEnd',
     })
 
-    expect(ended.actions).toEqual([])
+    expect(ended.actions).toEqual([{ type: 'endPress' }])
     expect(ended.state.pointer).toEqual({ kind: 'idle' })
     expect(ended.state.touchTap).toEqual(tapped.touchTap)
     expect(ended.state.mouseSuppression).toBe(tapped.mouseSuppression)
@@ -197,7 +197,7 @@ describe('gesture machine pointer lifecycle', (): void => {
 
     const blurred = transitionGesture(pressing, { type: 'blur' })
 
-    expect(blurred.actions).toEqual([])
+    expect(blurred.actions).toEqual([{ type: 'endPress' }])
     expect(blurred.state).toEqual({
       mouseSuppression: tapped.mouseSuppression,
       pointer: { kind: 'idle' },
@@ -216,7 +216,7 @@ describe('gesture machine touch taps and double taps', (): void => {
       type: 'pointerEnd',
     })
 
-    expect(result.actions).toEqual([])
+    expect(result.actions).toEqual([{ type: 'endPress' }])
     expect(result.state).toEqual({
       mouseSuppression: {
         cells: [4],
@@ -239,7 +239,7 @@ describe('gesture machine touch taps and double taps', (): void => {
       type: 'pointerEnd',
     })
 
-    expect(ended.actions).toEqual([{ cell: 4, type: 'doublePressCell' }])
+    expect(ended.actions).toEqual([{ cell: 4, type: 'doublePressCell' }, { type: 'endPress' }])
     expect(ended.state.touchTap).toEqual({ kind: 'idle' })
     expect(ended.state.pointer).toEqual({ kind: 'idle' })
   })
@@ -255,7 +255,7 @@ describe('gesture machine touch taps and double taps', (): void => {
         type: 'pointerEnd',
       },
     )
-    expect(expiredPress.actions).toEqual([])
+    expect(expiredPress.actions).toEqual([{ type: 'endPress' }])
     expect(expiredPress.state.touchTap).toEqual({
       at: 1000 + DOUBLE_TAP_WINDOW_MS + 1,
       cell: 4,
@@ -272,7 +272,7 @@ describe('gesture machine touch taps and double taps', (): void => {
         type: 'pointerEnd',
       },
     )
-    expect(otherCellPress.actions).toEqual([])
+    expect(otherCellPress.actions).toEqual([{ type: 'endPress' }])
     expect(otherCellPress.state.touchTap).toEqual({
       at: 1100,
       cell: 5,
@@ -297,7 +297,7 @@ describe('gesture machine touch taps and double taps', (): void => {
       releasedCell: 1,
       type: 'pointerEnd',
     })
-    expect(slidEnd.actions).toEqual([])
+    expect(slidEnd.actions).toEqual([{ type: 'endPress' }])
     expect(slidEnd.state.touchTap).toEqual({ kind: 'idle' })
     expect(slidEnd.state.mouseSuppression).toEqual({
       cells: [0, 1],
@@ -314,7 +314,7 @@ describe('gesture machine touch taps and double taps', (): void => {
         type: 'pointerEnd',
       },
     )
-    expect(releasedElsewhere.actions).toEqual([])
+    expect(releasedElsewhere.actions).toEqual([{ type: 'endPress' }])
     expect(releasedElsewhere.state.touchTap).toEqual({ kind: 'idle' })
     expect(releasedElsewhere.state.mouseSuppression).toEqual({
       cells: [0, 1],
@@ -333,7 +333,7 @@ describe('gesture machine touch taps and double taps', (): void => {
         type: 'pointerEnd',
       },
     )
-    expect(touched.actions).toEqual([])
+    expect(touched.actions).toEqual([{ type: 'endPress' }])
     expect(touched.state.touchTap).toEqual({ kind: 'idle' })
     expect(touched.state.pointer).toEqual({ kind: 'idle' })
     expect(touched.state.mouseSuppression).toEqual({
@@ -351,7 +351,7 @@ describe('gesture machine touch taps and double taps', (): void => {
         type: 'pointerEnd',
       },
     )
-    expect(mouse.actions).toEqual([])
+    expect(mouse.actions).toEqual([{ type: 'endPress' }])
     expect(mouse.state.touchTap).toEqual({ kind: 'idle' })
   })
 
@@ -367,7 +367,7 @@ describe('gesture machine touch taps and double taps', (): void => {
       },
     )
 
-    expect(result.actions).toEqual([])
+    expect(result.actions).toEqual([{ type: 'endPress' }])
     expect(result.state.touchTap).toEqual({ kind: 'idle' })
     expect(result.state.mouseSuppression).toEqual({
       cells: [0],
