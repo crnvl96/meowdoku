@@ -806,6 +806,18 @@ function boardStatesWith(index: number, state: string): ReadonlyArray<string> {
   return boardStatesWithStates({ [index]: state })
 }
 
+async function waitForStoredPuzzleChange(previous: string): Promise<void> {
+  const script = `(() => localStorage.getItem('meowdoku.puzzle.v1'))()`
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const { result } = agentBrowser('stored puzzle', ['eval', script], isEvalResult)
+    if (typeof result === 'string' && result !== previous) {
+      return
+    }
+    await sleep(50)
+  }
+  throw new Error('Timed out waiting for a new puzzle stage')
+}
+
 async function waitForBoardState(
   apiBaseUrl: string,
   expectedStates: ReadonlyArray<string>,
@@ -1180,6 +1192,35 @@ try {
   )
   waitForCell(`${firstCell}: unmarked cell`)
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'clear synced edit')
+
+  agentBrowser(
+    'mark cell before reset',
+    ['find', 'role', 'button', 'click', '--name', `${firstCell}: unmarked cell`],
+    isObject,
+  )
+  waitForCell(`${firstCell}: excluded cell`)
+  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'excluded'), 'reset setup save')
+  agentBrowser(
+    'reset board',
+    ['find', 'role', 'button', 'click', '--name', 'Reset board'],
+    isObject,
+  )
+  waitForCell(`${firstCell}: unmarked cell`)
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, 'reset board save')
+  console.log('✓ reset board clears marks and saves the empty state')
+
+  const { result: previousPuzzle } = agentBrowser(
+    'read current puzzle',
+    ['eval', `(() => localStorage.getItem('meowdoku.puzzle.v1'))()`],
+    isEvalResult,
+  )
+  if (typeof previousPuzzle !== 'string') {
+    throw new Error('current puzzle was not stored in localStorage')
+  }
+  agentBrowser('give up', ['find', 'role', 'button', 'click', '--name', 'Give up'], isObject)
+  await waitForStoredPuzzleChange(previousPuzzle)
+  waitForCell(`${firstCell}: unmarked cell`)
+  console.log('✓ give up generates and stores a new stage puzzle')
 
   const pageErrors = agentBrowser('page errors', ['errors'], isErrorsResult)
   if (pageErrors.errors.length > 0) {

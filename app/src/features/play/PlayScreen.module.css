@@ -2,14 +2,14 @@
   display: grid;
   justify-items: center;
   gap: 0.625rem;
-  width: min(100%, 30rem, calc(100vh - 11rem));
-  width: min(100%, 30rem, calc(100dvh - 11rem));
+  width: min(100%, 30rem, calc(100vh - 14.5rem));
+  width: min(100%, 30rem, calc(100dvh - 14.5rem));
 }
 
 @media (max-height: 34rem) {
   .play {
     gap: 0.5rem;
-    width: min(100%, 30rem, calc(100vh - 7.5rem));
-    width: min(100%, 30rem, calc(100dvh - 7.5rem));
+    width: min(100%, 30rem, calc(100vh - 11rem));
+    width: min(100%, 30rem, calc(100dvh - 11rem));
   }
 }

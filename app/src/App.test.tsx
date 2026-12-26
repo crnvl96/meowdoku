@@ -53,13 +53,12 @@ function snapshotWithStates(states: Readonly<Record<number, CellState>>): BoardS
   }
 }
 
+function getCellButtons(): Array<HTMLElement> {
+  return screen.getAllByRole('button', { name: /^Row / })
+}
+
 function getCells(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
-  return screen.getAllByRole('button').slice(0, 4) as [
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-    HTMLElement,
-  ]
+  return getCellButtons().slice(0, 4) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]
 }
 
 function getProgressbar(): HTMLElement {
@@ -144,7 +143,7 @@ describe('App', (): void => {
     render(<App />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Meowdoku' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(81)
+    expect(getCellButtons()).toHaveLength(81)
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
@@ -152,9 +151,7 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 9, column 9: unmarked cell' }),
     ).toBeInTheDocument()
     const regionColors = new Set(
-      screen
-        .getAllByRole('button')
-        .map((cell) => cell.style.getPropertyValue('--cell-region-color')),
+      getCellButtons().map((cell) => cell.style.getPropertyValue('--cell-region-color')),
     )
     expect(regionColors.size).toBe(boardSize)
     expect(getProgressbar().querySelectorAll('[data-region]')).toHaveLength(boardSize)
@@ -226,6 +223,72 @@ describe('App', (): void => {
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
     expectFilledRegions([])
+  })
+
+  it('resets the board while keeping the current puzzle', async (): Promise<void> => {
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+
+    const reset = screen.getByRole('button', { name: 'Reset board' })
+    expect(reset).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Give up' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Next stage' })).not.toBeInTheDocument()
+    const regionColorsBefore = getCellButtons().map((cell) =>
+      cell.style.getPropertyValue('--cell-region-color'),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }))
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: excluded cell' }),
+    ).toBeInTheDocument()
+    expect(reset).toBeEnabled()
+
+    await user.click(reset)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(reset).toBeDisabled()
+    expect(
+      getCellButtons().map((cell) => cell.style.getPropertyValue('--cell-region-color')),
+    ).toEqual(regionColorsBefore)
+    expect(saveBoardMock).toHaveBeenLastCalledWith(unmarkedSnapshot)
+    expect(readStoredPuzzle()).toEqual(testPuzzle)
+  })
+
+  it('gives up and generates a new unique stage', async (): Promise<void> => {
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }))
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Give up' }))
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(saveBoardMock).toHaveBeenLastCalledWith(unmarkedSnapshot)
+    expect(screen.getByRole('button', { name: 'Give up' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Next stage' })).not.toBeInTheDocument()
+    expectFilledRegions([])
+
+    await waitFor(() => {
+      const storedPuzzle = readStoredPuzzle()
+      expect(storedPuzzle).not.toBeNull()
+      expect(storedPuzzle).not.toEqual(testPuzzle)
+      if (storedPuzzle !== null) {
+        expect(storedPuzzle.size).toBe(boardSize)
+        expect(storedPuzzle.regions).toHaveLength(boardSize * boardSize)
+        expect(countPuzzleSolutions(storedPuzzle, 2)).toBe(1)
+      }
+    })
   })
 
   it('slides in mark or clear mode chosen by the start cell while leaving cats untouched', async (): Promise<void> => {
@@ -481,12 +544,10 @@ describe('App', (): void => {
     render(<App />)
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button')).toHaveLength(25)
+      expect(getCellButtons()).toHaveLength(25)
     })
     const regionColors = new Set(
-      screen
-        .getAllByRole('button')
-        .map((cell) => cell.style.getPropertyValue('--cell-region-color')),
+      getCellButtons().map((cell) => cell.style.getPropertyValue('--cell-region-color')),
     )
     expect(regionColors.size).toBe(5)
   })
@@ -621,11 +682,49 @@ describe('App', (): void => {
       'data-solved',
       'true',
     )
+    expect(screen.getByRole('button', { name: 'Next stage' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Give up' })).not.toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     const firstColumn = (testSolution[0] as number) + 1
     expect(
       screen.getByRole('button', { name: `Row 1, column ${String(firstColumn)}: cell with a cat` }),
     ).toHaveAttribute('data-invalid', 'false')
+  })
+
+  it('advances to a new stage from the solved screen', async (): Promise<void> => {
+    const user = userEvent.setup()
+    loadBoardMock.mockResolvedValue(snapshotWithSolution())
+
+    render(<App />)
+
+    const nextStage = await screen.findByRole('button', { name: 'Next stage' })
+    await user.click(nextStage)
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(getProgressbar()).toHaveAttribute('data-status', 'playing')
+    expect(screen.getByRole('button', { name: 'Give up' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Next stage' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset board' })).toBeDisabled()
+    expect(screen.getByRole('group', { name: 'Meowdoku board' })).toHaveAttribute(
+      'data-solved',
+      'false',
+    )
+    expect(
+      getCellButtons().every((cell) =>
+        cell.getAttribute('aria-label')?.endsWith(': unmarked cell'),
+      ),
+    ).toBe(true)
+    expect(saveBoardMock).toHaveBeenLastCalledWith(unmarkedSnapshot)
+    expectFilledRegions([])
+
+    await waitFor(() => {
+      const storedPuzzle = readStoredPuzzle()
+      expect(storedPuzzle).not.toBeNull()
+      expect(storedPuzzle).not.toEqual(testPuzzle)
+      if (storedPuzzle !== null) {
+        expect(countPuzzleSolutions(storedPuzzle, 2)).toBe(1)
+      }
+    })
   })
 
   it('stays playable when loading and saving fail', async (): Promise<void> => {

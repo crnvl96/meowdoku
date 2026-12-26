@@ -52,7 +52,7 @@ The session has three explicit regions:
 | --- | --- |
 | `mount` | Starts the remote load, or retries a cached pending snapshot instead. |
 | `beginEditBatch` | Opens an edit batch for a pointer press. |
-| `edit(snapshot)` | Stores the latest snapshot in the batch while editing; otherwise caches the snapshot as pending and saves it immediately, or queues it if a save is in flight. Interrupts any load in progress. |
+| `edit(snapshot)` | Stores the latest snapshot in the batch while editing; otherwise caches the snapshot as pending and saves it immediately, or queues it if a save is in flight. Interrupts any load in progress. Reset board and advancing to a new stage also replace the board through this event. |
 | `commitEditBatch` | Closes the batch and starts one save for its final snapshot, or queues it when a save is in flight; a batch with no change only closes. |
 | `retry` | Starts a save when idle and the sync state is `pending` (app becomes visible or online). |
 | `loadSucceeded(board)` | Applies and caches the loaded board only while the load phase is `loading`. |

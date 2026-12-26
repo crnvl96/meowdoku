@@ -65,13 +65,13 @@ Additional targets:
 - `src/api/` — typed HTTP client for loading and saving board snapshots.
 - `src/game/` — pure game domain: cells, board snapshot schema/parsing and grid geometry, procedural puzzle generation and solver, rules.
 - `src/features/play/` — gameplay feature:
-  - `PlayScreen.tsx` — feature container composing the rule guide, cat-silhouette region tracker, board, and solved status.
+  - `PlayScreen.tsx` — feature container composing the rule guide, cat-silhouette region tracker, board, reset/give-up/next-stage controls, and solved status.
   - `CatFace.tsx` — reusable tuxedo cat illustration used by board pieces and the rule guide.
   - `useGameSession.ts` — stateful session hook for initial board state, puzzle loading/generation, loading, local persistence, save queue/retry, and cell presses.
   - `boardStorage.ts` — validated `localStorage` cache for the board snapshot + pending flag.
   - `puzzleStorage.ts` — validated `localStorage` cache for the generated puzzle regions.
   - `gameFeedback.ts` — pure derived state for invalid (rule-breaking) cells, filled regions, and progress/solved status.
-  - `RuleGuide/`, `Board/`, `Cell/`, `GameStatus/` — presentational components with colocated CSS Modules and tests. `RuleGuide` shows the three illustrated rule cards; `Board` renders the grid and delegates input to `useBoardGestures.ts`, which coordinates slide, touch double-tap, and click/double-click activation; `Cell` renders cat/X marks and handles the Shift keyboard shortcut; `GameStatus` renders the cat-silhouette region tracker and solved banner.
+  - `RuleGuide/`, `GameControls/`, `Board/`, `Cell/`, `GameStatus/` — presentational components with colocated CSS Modules and tests. `RuleGuide` shows the three illustrated rule cards; `GameControls` provides Reset board plus Give up or the solved-state Next stage action; `Board` renders the grid and delegates input to `useBoardGestures.ts`, which coordinates slide, touch double-tap, and click/double-click activation; `Cell` renders cat/X marks and handles the Shift keyboard shortcut; `GameStatus` renders the cat-silhouette region tracker and solved banner.
 - `src/styles/` — shared design tokens and global base styles.
 - `src/App.tsx` — thin application shell and composition root.
 - `src/main.tsx` — root render, service worker registration, persistent storage request.
