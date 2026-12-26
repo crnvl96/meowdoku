@@ -1,0 +1,88 @@
+# Meowdoku production stack for the VPS. Mirrors the other /docker/<service> stacks:
+# localhost-only port for `tailscale serve` (HTTPS inside the tailnet), fixed isolated network,
+# dedicated SQLite volume, pinned images, least privilege, resource limits, and healthchecks.
+#
+# Layout on the VPS:
+#   /docker/meowdoku/docker-compose.yml
+#   /docker/meowdoku/src/                 (git clone of this repository)
+#
+# Update:
+#   cd /docker/meowdoku/src && sudo git pull
+#   cd /docker/meowdoku && sudo docker compose up -d --build
+services:
+  api:
+    build:
+      context: ./src/api
+      dockerfile: Dockerfile
+    image: meowdoku-api:latest
+    container_name: meowdoku-api
+    expose:
+      - "8080"
+    environment:
+      DATABASE_PATH: /data/meowdoku.db
+      PORT: "8080"
+    volumes:
+      - api-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - meowdoku-net
+
+  web:
+    build:
+      context: ./src
+      dockerfile: deploy/web.Dockerfile
+    image: meowdoku-web:latest
+    container_name: meowdoku-web
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - "8080"
+    ports:
+      # Localhost-only frontend for `tailscale serve` (HTTPS inside the tailnet)
+      - "127.0.0.1:8084:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - meowdoku-net
+
+volumes:
+  api-data:
+    external: true
+    name: meowdoku_api-data
+
+# Network meowdoku-net is created with a fixed subnet 172.16.5.0/24
+# (docker network create --subnet=172.16.5.0/24 meowdoku-net); keep it stable.
+networks:
+  meowdoku-net:
+    external: true
+    name: meowdoku-net
