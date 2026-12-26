@@ -2,7 +2,7 @@
 
 A cozy cat logic puzzle: **one cat per row, column, and region, with no two cats touching — even diagonally.** The project is a Go REST API backed by SQLite and a React + Vite frontend, built toward an offline-capable PWA.
 
-The current playable slice is a 1×1 board with a single interactive cell that cycles through `empty → X → cat → empty`. Board state is saved through the API and survives reloads and server restarts.
+The current playable slice is a 4×4 board of interactive cells that cycle through `empty → X → cat → empty`. Board state is saved through the API and survives reloads and server restarts.
 
 ## Architecture
 
@@ -60,7 +60,11 @@ E2E requires a Docker-compatible container runtime.
 
 ## Documentation index
 
-- [Architecture](docs/architecture.md) — app and server responsibilities: gameplay and rules in the app, persistence and content on the server
+- [Rules](docs/rules.md) — how to play: the goal, marks, and touch gestures
+- [Architecture](docs/architecture.md) — app and server responsibilities: gameplay, rules, and setup in the app; validation and persistence on the server
+- [Local-first generation and sync](docs/local-first-sync.md) — app-generated puzzles and boards, generic server validation gate, and snapshot persistence
+- [Open decisions](docs/open-decisions.md) — implementation questions still to settle before adopting local-first sync
+- [Save requests](docs/save-requests.md) — why per-cell saves overload the server and the proposal to coalesce them into one snapshot save
 - [Development guide](DEVELOPMENT.md) — Docker/local workflow, project layout, sqlc changes, verification, and coding notes
 - [Entities](docs/entities.md) — high-level domain model (`Cell`, `Board`, `Puzzle`, `RuleSet`) and their relationships
 - [API README](api/README.md) — API development, configuration, SQL generation, verification

@@ -7,8 +7,10 @@
     max(var(--space-4), env(safe-area-inset-left));
 }
 
-.cellFrame {
-  width: 6rem;
+.board {
+  display: grid;
+  gap: var(--space-4);
+  width: min(90vw, 28rem);
 }
 
 .visuallyHidden {

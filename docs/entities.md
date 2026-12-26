@@ -16,7 +16,7 @@ Cells are value objects owned by a `Board`; they are not saved or loaded indepen
 
 ### Board
 
-A `Board` is the mutable play session state. It owns a square grid of `Size × Size` cells stored in row-major order, so a size-8 board contains 64 cells and the current size-1 board contains 1 cell.
+A `Board` is the mutable play session state. It owns a square grid of `Size × Size` cells stored in row-major order, so a size-8 board contains 64 cells and the current size-4 board contains 16 cells.
 
 The board:
 
@@ -24,7 +24,7 @@ The board:
 - preserves cell order and positions
 - is the unit persisted in SQLite and sent through `GET/PUT /api/board`
 
-In the current MVP there is one seeded `1×1` board. Over time the board can also carry session metadata such as an ID, puzzle reference, elapsed time, status, and sync revision.
+In the current MVP there is one seeded `4×4` board. Over time the board can also carry session metadata such as an ID, puzzle reference, elapsed time, status, and sync revision.
 
 ### Puzzle
 
@@ -36,7 +36,7 @@ A `Puzzle` is the immutable definition of a Meowdoku challenge. It describes:
 - `difficulty` — `easy`, `medium`, or `hard`
 - `solution` — the `N` valid cat positions that solve the puzzle
 
-The puzzle supplies the facts that rules need (size and region map) without knowing anything about the mutable player board. The initial seeded puzzle is `1x1-starter`.
+The puzzle supplies the facts that rules need (size and region map) without knowing anything about the mutable player board. The initial seeded puzzle is `4x4-starter`.
 
 ### RuleSet
 

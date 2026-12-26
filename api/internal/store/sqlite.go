@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	starterPuzzleID = "1x1-starter"
+	starterPuzzleID = "4x4-starter"
 	databaseFileDir = 0o750
 )
 
@@ -86,15 +86,29 @@ func (s *SQLite) migrate(ctx context.Context) error {
 func (s *SQLite) seed(ctx context.Context) error {
 	puzzle, err := game.NewPuzzle(
 		starterPuzzleID,
-		1,
-		[]int{0},
+		4,
+		[]int{
+			0, 0, 1, 1,
+			0, 0, 1, 1,
+			2, 2, 3, 3,
+			2, 2, 3, 3,
+		},
 		game.DifficultyEasy,
-		[]game.Position{{Row: 0, Col: 0}},
+		[]game.Position{
+			{Row: 0, Col: 1},
+			{Row: 1, Col: 3},
+			{Row: 2, Col: 0},
+			{Row: 3, Col: 2},
+		},
 	)
 	if err != nil {
 		return fmt.Errorf("create starter puzzle: %w", err)
 	}
-	board, err := game.NewBoard(puzzle.Size, []game.Cell{game.NewCell()})
+	cells := make([]game.Cell, puzzle.Size*puzzle.Size)
+	for index := range cells {
+		cells[index] = game.NewCell()
+	}
+	board, err := game.NewBoard(puzzle.Size, cells)
 	if err != nil {
 		return fmt.Errorf("create starter board: %w", err)
 	}
@@ -135,6 +149,12 @@ func (s *SQLite) seed(ctx context.Context) error {
 		Cells:    string(cellsJSON),
 	}); err != nil {
 		return fmt.Errorf("seed board: %w", err)
+	}
+	if _, err := queries.ReplaceBoardIfDifferentPuzzle(ctx, db.ReplaceBoardIfDifferentPuzzleParams{
+		PuzzleID: puzzle.ID,
+		Cells:    string(cellsJSON),
+	}); err != nil {
+		return fmt.Errorf("replace starter board: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit seed: %w", err)

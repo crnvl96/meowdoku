@@ -74,10 +74,10 @@ Additional targets:
 | `PORT`          | `8080`             | Port the HTTP server listens on          |
 | `DATABASE_PATH` | `data/meowdoku.db` | SQLite database file for the saved board |
 
-The database is created on startup and seeded with the `1x1-starter` puzzle and a 1×1 unmarked board.
+The database is created on startup and seeded with the `4x4-starter` puzzle and a 4×4 unmarked board.
 
 ## Endpoints
 
 - `GET /healthz` — returns `200 OK` with `{"status":"ok"}`
-- `GET /api/board` — returns the current board: `{"size":1,"cells":[{"state":"unmarked"}],"solved":false}`
-- `PUT /api/board` — saves a board snapshot in the shape `{"size":1,"cells":[{"state":"excluded"}]}` and returns it with the computed `solved` flag
+- `GET /api/board` — returns the current board with its `size`, `cells`, and computed `solved` flag
+- `PUT /api/board` — saves a full board snapshot (for example `{"size":4,"cells":[...]}` with 16 cells) and returns it with the computed `solved` flag

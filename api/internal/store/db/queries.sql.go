@@ -93,6 +93,21 @@ func (q *Queries) InsertPuzzleIfMissing(ctx context.Context, arg InsertPuzzleIfM
 	return err
 }
 
+const replaceBoardIfDifferentPuzzle = `-- name: ReplaceBoardIfDifferentPuzzle :execresult
+UPDATE boards
+SET puzzle_id = ?1, cells = ?2, revision = revision + 1
+WHERE id = 1 AND puzzle_id <> ?1
+`
+
+type ReplaceBoardIfDifferentPuzzleParams struct {
+	PuzzleID string
+	Cells    string
+}
+
+func (q *Queries) ReplaceBoardIfDifferentPuzzle(ctx context.Context, arg ReplaceBoardIfDifferentPuzzleParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, replaceBoardIfDifferentPuzzle, arg.PuzzleID, arg.Cells)
+}
+
 const updateCurrentBoardCells = `-- name: UpdateCurrentBoardCells :execresult
 UPDATE boards
 SET cells = ?, revision = revision + 1

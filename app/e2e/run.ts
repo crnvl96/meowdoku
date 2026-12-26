@@ -381,9 +381,19 @@ async function fetchBoardState(apiBaseUrl: string): Promise<BoardState> {
   return parseBoardState(payload)
 }
 
+const boardSize = 4
+const emptyBoardStates: ReadonlyArray<string> = Array.from(
+  { length: boardSize * boardSize },
+  () => 'unmarked',
+)
+
+function boardStatesWith(index: number, state: string): ReadonlyArray<string> {
+  return emptyBoardStates.map((value, cellIndex) => (cellIndex === index ? state : value))
+}
+
 async function waitForBoardState(
   apiBaseUrl: string,
-  expectedState: string,
+  expectedStates: ReadonlyArray<string>,
   expectedSolved: boolean,
   label: string,
 ): Promise<void> {
@@ -391,9 +401,9 @@ async function waitForBoardState(
     try {
       const board = await fetchBoardState(apiBaseUrl)
       if (
-        board.size === 1 &&
-        board.states.length === 1 &&
-        board.states[0] === expectedState &&
+        board.size === boardSize &&
+        board.states.length === expectedStates.length &&
+        board.states.every((state, index) => state === expectedStates[index]) &&
         board.solved === expectedSolved
       ) {
         return
@@ -404,7 +414,7 @@ async function waitForBoardState(
     await sleep(50)
   }
   throw new Error(
-    `Timed out waiting for ${label}: state ${expectedState}, solved ${String(expectedSolved)}`,
+    `Timed out waiting for ${label}: states ${expectedStates.join(',')}, solved ${String(expectedSolved)}`,
   )
 }
 
@@ -426,8 +436,8 @@ try {
   const apiBaseUrl = `http://${apiContainer.getHost()}:${String(apiContainer.getMappedPort(8080))}`
   console.log(`✓ API container ready at ${apiBaseUrl}`)
 
-  await waitForBoardState(apiBaseUrl, 'unmarked', false, 'seeded board')
-  console.log('✓ GET /api/board serves the seeded 1x1 board from the API container')
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, false, 'seeded board')
+  console.log('✓ GET /api/board serves the seeded 4x4 board from the API container')
 
   previewServer = spawn(
     process.execPath,
@@ -459,45 +469,46 @@ try {
   expectEqual(opened.title, 'Meowdoku', 'document title')
   console.log('✓ home page opens with title "Meowdoku"')
 
-  waitForCell('Unmarked cell')
+  const firstCell = 'Row 1, column 1'
+  waitForCell(`${firstCell}: unmarked cell`)
 
   agentBrowser(
     'click unmarked cell',
-    ['find', 'role', 'button', 'click', '--name', 'Unmarked cell'],
+    ['find', 'role', 'button', 'click', '--name', `${firstCell}: unmarked cell`],
     isObject,
   )
-  waitForCell('Excluded cell')
-  await waitForBoardState(apiBaseUrl, 'excluded', false, 'excluded save')
+  waitForCell(`${firstCell}: excluded cell`)
+  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'excluded'), false, 'excluded save')
   console.log('✓ empty -> X saved through PUT /api/board')
 
   agentBrowser('reload after excluded', ['reload'], isObject)
-  waitForCell('Excluded cell')
+  waitForCell(`${firstCell}: excluded cell`)
   console.log('✓ X state restored after reload')
 
   agentBrowser(
     'click excluded cell',
-    ['find', 'role', 'button', 'click', '--name', 'Excluded cell'],
+    ['find', 'role', 'button', 'click', '--name', `${firstCell}: excluded cell`],
     isObject,
   )
-  waitForCell('Cell with a cat')
-  await waitForBoardState(apiBaseUrl, 'occupied', true, 'occupied solved board')
-  console.log('✓ X -> cat saved and 1x1 board evaluates as solved')
+  waitForCell(`${firstCell}: cell with a cat`)
+  await waitForBoardState(apiBaseUrl, boardStatesWith(0, 'occupied'), false, 'occupied save')
+  console.log('✓ X -> cat saved')
 
   agentBrowser('reload after occupied', ['reload'], isObject)
-  waitForCell('Cell with a cat')
+  waitForCell(`${firstCell}: cell with a cat`)
   console.log('✓ cat state restored after reload')
 
   agentBrowser(
     'click occupied cell',
-    ['find', 'role', 'button', 'click', '--name', 'Cell with a cat'],
+    ['find', 'role', 'button', 'click', '--name', `${firstCell}: cell with a cat`],
     isObject,
   )
-  waitForCell('Unmarked cell')
-  await waitForBoardState(apiBaseUrl, 'unmarked', false, 'unmarked save')
+  waitForCell(`${firstCell}: unmarked cell`)
+  await waitForBoardState(apiBaseUrl, emptyBoardStates, false, 'unmarked save')
   console.log('✓ cat -> empty saved')
 
   agentBrowser('reload after unmarked', ['reload'], isObject)
-  waitForCell('Unmarked cell')
+  waitForCell(`${firstCell}: unmarked cell`)
   console.log('✓ empty state restored after reload')
 
   const pageErrors = agentBrowser('page errors', ['errors'], isErrorsResult)

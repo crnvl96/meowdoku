@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/crnvl96/meowdoku/api/internal/game"
@@ -34,23 +35,37 @@ func TestOpenSQLiteSeedsStarterPuzzleAndBoard(t *testing.T) {
 	if puzzle.ID != starterPuzzleID {
 		t.Fatalf("puzzle.ID = %q, want %q", puzzle.ID, starterPuzzleID)
 	}
-	if puzzle.Size != 1 {
-		t.Fatalf("puzzle.Size = %d, want 1", puzzle.Size)
+	if puzzle.Size != 4 {
+		t.Fatalf("puzzle.Size = %d, want 4", puzzle.Size)
 	}
-	if len(puzzle.Regions) != 1 || puzzle.Regions[0] != 0 {
-		t.Fatalf("puzzle.Regions = %v, want [0]", puzzle.Regions)
+	wantRegions := []int{
+		0, 0, 1, 1,
+		0, 0, 1, 1,
+		2, 2, 3, 3,
+		2, 2, 3, 3,
+	}
+	if !slices.Equal(puzzle.Regions, wantRegions) {
+		t.Fatalf("puzzle.Regions = %v, want %v", puzzle.Regions, wantRegions)
 	}
 	if puzzle.Difficulty != game.DifficultyEasy {
 		t.Fatalf("puzzle.Difficulty = %q, want %q", puzzle.Difficulty, game.DifficultyEasy)
 	}
-	if len(puzzle.Solution) != 1 || puzzle.Solution[0] != (game.Position{Row: 0, Col: 0}) {
-		t.Fatalf("puzzle.Solution = %v, want [{0 0}]", puzzle.Solution)
+	wantSolution := []game.Position{
+		{Row: 0, Col: 1},
+		{Row: 1, Col: 3},
+		{Row: 2, Col: 0},
+		{Row: 3, Col: 2},
 	}
-	if board.Size != 1 || len(board.Cells) != 1 {
-		t.Fatalf("board = %+v, want size 1 with one cell", board)
+	if !slices.Equal(puzzle.Solution, wantSolution) {
+		t.Fatalf("puzzle.Solution = %v, want %v", puzzle.Solution, wantSolution)
 	}
-	if board.Cells[0].State != game.StateUnmarked {
-		t.Fatalf("cell state = %q, want %q", board.Cells[0].State, game.StateUnmarked)
+	if board.Size != 4 || len(board.Cells) != 16 {
+		t.Fatalf("board = %+v, want size 4 with 16 cells", board)
+	}
+	for index, cell := range board.Cells {
+		if cell.State != game.StateUnmarked {
+			t.Fatalf("cell %d state = %q, want %q", index, cell.State, game.StateUnmarked)
+		}
 	}
 }
 
@@ -61,7 +76,12 @@ func TestSaveBoardPersistsAcrossReopen(t *testing.T) {
 		t.Fatalf("OpenSQLite() error = %v", err)
 	}
 
-	board, err := game.NewBoard(1, []game.Cell{{State: game.StateOccupied}})
+	cells := make([]game.Cell, 16)
+	for index := range cells {
+		cells[index] = game.NewCell()
+	}
+	cells[0] = game.Cell{State: game.StateOccupied}
+	board, err := game.NewBoard(4, cells)
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
@@ -86,8 +106,49 @@ func TestSaveBoardPersistsAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBoard() error = %v", err)
 	}
+	if loaded.Size != 4 || len(loaded.Cells) != 16 {
+		t.Fatalf("loaded board = %+v, want size 4 with 16 cells", loaded)
+	}
 	if loaded.Cells[0].State != game.StateOccupied {
 		t.Fatalf("loaded state = %q, want %q", loaded.Cells[0].State, game.StateOccupied)
+	}
+}
+
+func TestOpenSQLiteReplacesBoardFromDifferentPuzzle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meowdoku.db")
+	store, err := OpenSQLite(t.Context(), path)
+	if err != nil {
+		t.Fatalf("OpenSQLite() error = %v", err)
+	}
+	_, err = store.db.ExecContext(t.Context(), `
+INSERT INTO puzzles (id, size, regions, difficulty, solution)
+VALUES ('old-starter', 1, '[0]', 'easy', '[{"row":0,"col":0}]')`)
+	if err != nil {
+		t.Fatalf("insert old puzzle error = %v", err)
+	}
+	_, err = store.db.ExecContext(
+		t.Context(),
+		`UPDATE boards SET puzzle_id = 'old-starter', cells = '[{"state":"excluded"}]' WHERE id = 1`,
+	)
+	if err != nil {
+		t.Fatalf("update old board error = %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+
+	reopened := openTestStore(t, path)
+	puzzle, board, err := reopened.LoadBoard(t.Context())
+	if err != nil {
+		t.Fatalf("LoadBoard() error = %v", err)
+	}
+	if puzzle.ID != starterPuzzleID || board.Size != 4 || len(board.Cells) != 16 {
+		t.Fatalf("loaded puzzle %q board %+v, want %s size 4 with 16 cells", puzzle.ID, board, starterPuzzleID)
+	}
+	for index, cell := range board.Cells {
+		if cell.State != game.StateUnmarked {
+			t.Fatalf("cell %d state = %q, want %q", index, cell.State, game.StateUnmarked)
+		}
 	}
 }
 
@@ -145,7 +206,7 @@ func TestOpenSQLiteMemory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBoard() error = %v", err)
 	}
-	if board.Size != 1 {
-		t.Fatalf("board.Size = %d, want 1", board.Size)
+	if board.Size != 4 {
+		t.Fatalf("board.Size = %d, want 4", board.Size)
 	}
 }

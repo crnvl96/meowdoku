@@ -22,3 +22,8 @@ VALUES (?, ?, ?, ?, ?);
 -- name: InsertBoardIfMissing :exec
 INSERT OR IGNORE INTO boards (id, puzzle_id, cells, revision)
 VALUES (1, ?, ?, 0);
+
+-- name: ReplaceBoardIfDifferentPuzzle :execresult
+UPDATE boards
+SET puzzle_id = sqlc.arg(puzzle_id), cells = sqlc.arg(cells), revision = revision + 1
+WHERE id = 1 AND puzzle_id <> sqlc.arg(puzzle_id);
