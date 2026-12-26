@@ -5,27 +5,29 @@ import { describe, expect, it, vi } from 'vitest'
 import { Cell } from './Cell'
 
 describe('Cell', (): void => {
-  it('renders an unmarked cell', (): void => {
+  it('renders an unmarked cell with no mark', (): void => {
     render(<Cell state="unmarked" />)
 
     const cell = screen.getByRole('img', { name: 'Unmarked cell' })
     expect(cell).toHaveAttribute('data-state', 'unmarked')
+    expect(cell).toBeEmptyDOMElement()
   })
 
-  it('renders a cat in an occupied cell', (): void => {
-    const { container } = render(<Cell state="occupied" />)
+  it('renders a circle for a cat in an occupied cell', (): void => {
+    render(<Cell state="occupied" />)
 
     const cell = screen.getByRole('img', { name: 'Cell with a cat' })
     expect(cell).toHaveAttribute('data-state', 'occupied')
-    expect(container.querySelector('svg')).toBeInTheDocument()
+    expect(cell.firstElementChild).toBeInTheDocument()
+    expect(cell).not.toHaveTextContent(/\S/)
   })
 
-  it('renders an excluded cell with a cross', (): void => {
-    const { container } = render(<Cell state="excluded" />)
+  it('renders an X for an excluded cell', (): void => {
+    render(<Cell state="excluded" />)
 
     const cell = screen.getByRole('img', { name: 'Excluded cell' })
     expect(cell).toHaveAttribute('data-state', 'excluded')
-    expect(container.querySelector('svg')).toBeInTheDocument()
+    expect(cell).toHaveTextContent('X')
   })
 
   it('includes a position label when provided', (): void => {

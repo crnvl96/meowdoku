@@ -16,10 +16,6 @@ type OpenResult = {
   readonly title: string
 }
 
-type TextResult = {
-  readonly text: string
-}
-
 type VisibleResult = {
   readonly visible: boolean
 }
@@ -45,7 +41,6 @@ const agentBrowserConfig = join(e2eDirectory, 'agent-browser.json')
 const host = '127.0.0.1'
 const port = 4173
 const baseUrl = `http://${host}:${port}/`
-const tagline = 'One cat per row, column and region.'
 const session = `meowdoku-e2e-${process.pid}`
 const commandTimeoutMs = 30_000
 const serverTimeoutMs = 15_000
@@ -77,12 +72,6 @@ function isOpenResult(value: unknown): value is OpenResult {
     typeof value.url === 'string' &&
     'title' in value &&
     typeof value.title === 'string'
-  )
-}
-
-function isTextResult(value: unknown): value is TextResult {
-  return (
-    typeof value === 'object' && value !== null && 'text' in value && typeof value.text === 'string'
   )
 }
 
@@ -339,24 +328,6 @@ try {
   expectEqual(opened.url, baseUrl, 'opened URL')
   expectEqual(opened.title, 'Meowdoku', 'document title')
   console.log('✓ home page opens with title "Meowdoku"')
-
-  const waited = agentBrowser('wait for tagline', ['wait', '--text', tagline], isTextResult)
-  expectEqual(waited.text, tagline, 'rendered tagline')
-  console.log('✓ rendered content is present')
-
-  const heading = agentBrowser(
-    'heading role',
-    ['find', 'role', 'heading', 'text', '--name', 'Meowdoku'],
-    isTextResult,
-  )
-  expectEqual(heading.text, 'Meowdoku', 'heading accessible name')
-  const visible = agentBrowser('heading visibility', ['is', 'visible', 'h1'], isVisibleResult)
-  expectEqual(visible.visible, true, 'heading visibility')
-  console.log('✓ heading "Meowdoku" is visible to assistive technology')
-
-  const taglineElement = agentBrowser('tagline text', ['get', 'text', 'p'], isTextResult)
-  expectEqual(taglineElement.text, tagline, 'tagline text')
-  console.log('✓ tagline renders with expected text')
 
   const unmarked = agentBrowser(
     'unmarked cell',

@@ -1,173 +1,40 @@
 .cell {
-  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   aspect-ratio: 1;
-  border: 1px solid var(--color-cell-border);
-  border-radius: var(--radius-cell);
-  background:
-    radial-gradient(circle at 30% 22%, var(--color-cell-highlight), transparent 55%),
-    var(--color-cell-bg);
-  box-shadow:
-    inset 0 1px 0 var(--color-cell-highlight),
-    0 1px 2px var(--color-cell-shadow),
-    0 12px 20px -16px var(--color-cell-shadow);
-  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 180ms ease;
-}
-
-.cell::after {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border: 1px solid var(--color-cell-inner-line);
-  border-radius: calc(var(--radius-cell) - 3px);
-  pointer-events: none;
 }
 
 button.cell {
-  padding: 0;
-  color: inherit;
+  font: inherit;
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
 }
 
 button.cell:focus-visible {
-  outline: 3px solid var(--color-text);
-  outline-offset: 4px;
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
 }
 
-button.cell:active {
-  transform: scale(0.94);
-}
-
-@media (hover: hover) {
-  button.cell:hover {
-    transform: translateY(-2px);
-  }
-
-  button.cell:active {
-    transform: scale(0.94);
-  }
-}
-
-.cell[data-state='occupied'] {
-  border-color: var(--color-cell-occupied-border);
-  background:
-    radial-gradient(circle at 30% 22%, rgb(255 255 255 / 45%), transparent 55%),
-    linear-gradient(145deg, var(--color-cell-occupied-a), var(--color-cell-occupied-b));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 45%),
-    0 1px 2px var(--color-cell-shadow),
-    0 14px 24px -14px var(--color-cell-occupied-glow);
-}
-
-.cell[data-state='excluded'] {
-  border-color: var(--color-cell-excluded-border);
-  background:
-    radial-gradient(circle at 30% 22%, var(--color-cell-excluded-inner), transparent 60%),
-    var(--color-cell-excluded-bg);
-}
-
-.cat {
-  position: relative;
-  z-index: 1;
-  width: 72%;
-  height: 72%;
-  overflow: visible;
-  filter: drop-shadow(0 4px 5px rgb(96 56 12 / 16%));
-  animation: settle 220ms ease-out both;
-}
-
-.catEar,
-.catHead {
-  fill: var(--color-cat-fur);
-  stroke: var(--color-cat-outline);
-  stroke-width: 1.7;
-  stroke-linejoin: round;
-}
-
-.catInnerEar {
-  fill: var(--color-cat-inner-ear);
-}
-
-.catCheek {
-  fill: var(--color-cat-cheek);
-}
-
-.catEye,
-.catNose {
-  fill: var(--color-cat-face);
-}
-
-.catShine {
-  fill: var(--color-cat-shine);
-}
-
-.catMouth,
-.catWhisker {
-  fill: none;
-  stroke: var(--color-cat-face);
-  stroke-linecap: round;
-}
-
-.catMouth {
-  stroke-width: 1.8;
-}
-
-.catWhisker {
-  stroke-width: 1.5;
-  opacity: 0.7;
+.circle {
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .cross {
-  position: relative;
-  z-index: 1;
-  width: 54%;
-  height: 54%;
-  color: var(--color-cell-excluded-mark);
-  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 25%));
-  opacity: 0.9;
-  animation: settle 220ms ease-out both;
-}
-
-.crossStroke {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 6.5;
-  stroke-linecap: round;
-}
-
-@keyframes settle {
-  from {
-    opacity: 0;
-    transform: scale(0.88);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cell {
-    transition: none;
-  }
-
-  .cat,
-  .cross {
-    animation: none;
-  }
+  font-size: clamp(1.25rem, 6vw, 2rem);
+  font-weight: 600;
+  line-height: 1;
 }
