@@ -1,3 +1,5 @@
+import type { CellState, MarkMode } from '../../../game/cell'
+
 export const DOUBLE_TAP_WINDOW_MS = 500
 export const TOUCH_CLICK_SUPPRESSION_MS = 600
 
@@ -8,6 +10,7 @@ export type PointerPoint = {
 
 export type PressingGesture = {
   readonly lastPoint: PointerPoint
+  readonly markMode: MarkMode | undefined
   readonly pointerId: number
   readonly pointerType: string
   readonly slid: boolean
@@ -38,6 +41,7 @@ export type GestureEvent =
   | {
       readonly button: number
       readonly cell: number | undefined
+      readonly cellState: CellState | undefined
       readonly isPrimary: boolean
       readonly point: PointerPoint
       readonly pointerId: number
@@ -60,6 +64,7 @@ export type GestureEvent =
   | { readonly type: 'blur' }
   | {
       readonly cell: number | undefined
+      readonly cellState: CellState | undefined
       readonly detail: number
       readonly now: number
       readonly type: 'click'
@@ -68,7 +73,7 @@ export type GestureEvent =
 
 export type GestureAction =
   | { readonly type: 'beginPress' }
-  | { readonly cell: number; readonly type: 'pressCell' }
+  | { readonly cell: number; readonly markMode: MarkMode; readonly type: 'pressCell' }
   | { readonly cell: number; readonly type: 'doublePressCell' }
   | { readonly type: 'endPress' }
 
@@ -106,22 +111,38 @@ function isSuppressed(state: GestureState, cell: number, now: number): boolean {
   return suppression !== undefined && now < suppression.until && suppression.cells.includes(cell)
 }
 
+function getMarkMode(state: CellState | undefined): MarkMode | undefined {
+  if (state === 'unmarked') {
+    return 'mark'
+  }
+  if (state === 'excluded') {
+    return 'clear'
+  }
+  return undefined
+}
+
 export function transitionGesture(state: GestureState, event: GestureEvent): GestureTransition {
   switch (event.type) {
     case 'pointerDown': {
       if (!event.isPrimary || event.button !== 0 || event.cell === undefined) {
         return unchanged(state)
       }
+      const markMode = getMarkMode(event.cellState)
       const gesture: PressingGesture = {
         lastPoint: event.point,
+        markMode,
         pointerId: event.pointerId,
         pointerType: event.pointerType,
         slid: false,
         startCell: event.cell,
         visitedCells: new Set([event.cell]),
       }
+      const pressActions: Array<GestureAction> = [{ type: 'beginPress' }]
+      if (markMode !== undefined) {
+        pressActions.push({ cell: event.cell, markMode, type: 'pressCell' })
+      }
       return {
-        actions: [{ type: 'beginPress' }, { cell: event.cell, type: 'pressCell' }],
+        actions: pressActions,
         state: {
           ...state,
           pointer: { gesture, kind: 'pressing' },
@@ -148,8 +169,12 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
           touchTap = { kind: 'idle' }
         }
       }
+      const { markMode } = gesture
       return {
-        actions: newlyVisited.map((cell): GestureAction => ({ cell, type: 'pressCell' })),
+        actions:
+          markMode === undefined
+            ? NO_ACTIONS
+            : newlyVisited.map((cell): GestureAction => ({ cell, markMode, type: 'pressCell' })),
         state: {
           ...state,
           pointer: {
@@ -264,8 +289,12 @@ export function transitionGesture(state: GestureState, event: GestureEvent): Ges
       ) {
         return unchanged(state)
       }
+      const markMode = getMarkMode(event.cellState)
+      if (markMode === undefined) {
+        return unchanged(state)
+      }
       return {
-        actions: [{ cell: event.cell, type: 'pressCell' }],
+        actions: [{ cell: event.cell, markMode, type: 'pressCell' }],
         state,
       }
     }

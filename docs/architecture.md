@@ -16,10 +16,10 @@ flowchart LR
 
 The app is responsible for the game experience:
 
-- **Owns puzzle and board setup.** `createBoard(8)` creates the initial unmarked board, the factory validates sizes from 4 to 9, and `createPuzzle(board.size)` procedurally generates connected regions with exactly one solution for the current board size. The generated puzzle is cached locally so reloads keep the same regions.
-- **Runs the play session.** Tap or click a cell to toggle between `clear` and `X`; press and slide across cells to toggle each newly crossed cell between clear and X without touching cats; double-tap or double-click places or removes a cat. Pointer edits are batched while pressed and saved as one request on release. Touch double-taps and slides are recognized directly from pointer events for iOS Safari, and keyboard controls are available as well.
-- **Evaluates rules locally.** `evaluateBoard` runs once per board state and drives red borders on rule-breaking cells, progress, and the solved state immediately. Rule breaks never block or pause play; the player corrects the highlighted cells and keeps going.
-- **Renders feedback.** `Board`, `Cell`, and `GameStatus` display regions, marks, red rule-break borders, progress, and the solved state.
+- **Owns puzzle and board setup.** `createBoard(9)` creates the initial unmarked board, the factory validates sizes from 4 to 9, and `createPuzzle(board.size)` procedurally generates connected regions with exactly one solution for the current board size. The generated puzzle is cached locally so reloads keep the same regions.
+- **Runs the play session.** Tap or click a cell to toggle between `clear` and `X`; press and slide across cells to apply the starting cell's action to all crossed cells—starting on clear marks clear cells, starting on X clears X cells, and cats are never touched; double-tap or double-click places or removes a cat. Pointer edits are batched while pressed and saved as one request on release. Touch double-taps and slides are recognized directly from pointer events for iOS Safari, and keyboard controls are available as well.
+- **Evaluates rules locally.** `evaluateBoard` runs once per board state and drives glowing red borders on rule-breaking cells, progress, and the solved state immediately. Rule breaks never block or pause play; the player corrects the highlighted cells and keeps going.
+- **Renders feedback.** `Board`, `Cell`, and `GameStatus` display regions, marks, emphasized red rule-break borders, progress, and the solved state.
 - **Restores locally and syncs through the API.** The latest snapshot is cached in `localStorage` with a pending-sync flag. On launch, the app restores that snapshot; if an edit is still pending, it retries saving instead of overwriting with an older server snapshot. Otherwise it requests the saved board with `GET /api/board`. Each cell change updates local state and the local cache immediately and sends the full board snapshot with `PUT /api/board`. Failed saves stay pending and retry when the app becomes visible, reconnects online, or receives another edit.
 - **Ships a PWA shell.** `manifest.webmanifest`, Apple touch icons, and portable iOS splash screens make the app installable from Safari. A service worker precaches the built app shell (HTML, JS, CSS, icons, manifest, splash images) so the app launches offline; `/api/` requests are never cached by the service worker.
 
@@ -30,7 +30,7 @@ The server owns durable state and structural validation:
 - **HTTP transport (`internal/httpapi`).** Serves `GET /healthz`, `GET /api/board`, and `PUT /api/board`; decodes requests, maps known errors to `400`/`500`, and writes JSON responses.
 - **Board use cases (`internal/play`).** Loads the current board, validates a submitted board's structure and that its size matches the current board size, and persists it.
 - **Domain (`internal/game`).** Defines `Cell` states and `Board` structural validation, including board sizes from 4 to 9. The server does not evaluate game rules or compute `solved`.
-- **Persistence (`internal/store`).** Seeds the 8×8 unmarked board in SQLite on startup, then loads and updates the singleton board row, persisting its size and cells together. Queries are generated with `sqlc`.
+- **Persistence (`internal/store`).** Seeds the 9×9 unmarked board in SQLite on startup, then loads and updates the singleton board row, persisting its size and cells together. Queries are generated with `sqlc`.
 
 ## Current data flow
 

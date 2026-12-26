@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { loadBoard, saveBoard } from '../../api/board'
 import type { BoardSnapshot } from '../../game/board'
-import type { Cell, CellState } from '../../game/cell'
-import { toggleCat, toggleMark } from '../../game/cell'
+import type { Cell, CellState, MarkMode } from '../../game/cell'
+import { clearCell, markCell, toggleCat } from '../../game/cell'
 import type { Puzzle } from '../../game/factory'
 import { BOARD_SIZE, createBoard, createPuzzle } from '../../game/factory'
 import { readStoredBoard, storeBoard } from './boardStorage'
@@ -19,7 +19,7 @@ export type GameSession = {
   readonly doublePressCell: (index: number) => void
   readonly endPress: () => void
   readonly feedback: GameFeedback
-  readonly pressCell: (index: number) => void
+  readonly pressCell: (index: number, markMode: MarkMode) => void
   readonly puzzle: Puzzle
 }
 
@@ -145,8 +145,8 @@ export function useGameSession(): GameSession {
   )
 
   const pressCell = useCallback(
-    (index: number): void => {
-      updateCell(index, toggleMark)
+    (index: number, markMode: MarkMode): void => {
+      updateCell(index, markMode === 'mark' ? markCell : clearCell)
     },
     [updateCell],
   )

@@ -32,7 +32,7 @@ Vite proxies `/api` to `http://127.0.0.1:8080`; override the target with `MEOWDO
 - The service worker serves navigations network-first with the cached `index.html` fallback, serves built static assets cache-first, and bypasses `/api/` so board snapshots are never served stale.
 - `src/main.tsx` registers `/sw.js` with `updateViaCache: 'none'` in production and requests persistent storage when available.
 - `src/features/play/boardStorage.ts` caches the latest board snapshot and pending-sync flag in `localStorage`. `useGameSession` restores it, retries pending saves on `online` and `visibilitychange`, and queues rapid edits in order.
-- `Board/useBoardGestures.ts` owns pointer gestures: pressing a cell toggles it, sliding across cells toggles each newly crossed cell between clear and X without touching cats, and touch double-taps are detected from pointer events so placing/removing cats does not depend on native iOS Safari `dblclick` behavior. Mouse double-clicks and keyboard controls continue to work. Cats ignore slide marks, and pointer edits accumulate in a session batch so a slide sends one save request on release. Cells use `touch-action: none` so touch drags mark cells instead of scrolling.
+- `Board/useBoardGestures.ts` owns pointer gestures: pressing a cell marks or clears it, and sliding across cells applies the starting cell's action to each newly crossed cell. Starting on clear marks clear cells (existing X marks and cats are immune); starting on X clears X cells (clear cells and cats are immune); starting on a cat changes nothing. Touch double-taps are detected from pointer events so placing/removing cats does not depend on native iOS Safari `dblclick` behavior. Mouse double-clicks and keyboard controls continue to work. Pointer edits accumulate in a session batch so a slide sends one save request on release. Cells use `touch-action: none` so touch drags mark cells instead of scrolling.
 
 When deploying the production build, serve `sw.js` with `Cache-Control: no-cache` so browsers pick up new service worker versions promptly. Use HTTPS (or localhost during development) because service workers require a secure context.
 
@@ -84,7 +84,7 @@ Feature-specific components and state live inside the feature. Promote code to s
 - Component styles live next to their component in `*.module.css` files (CSS Modules).
 - Shared design tokens are CSS custom properties defined in `src/styles/tokens.css`.
 - Global resets and base element styles live in `src/styles/global.css`.
-- The light Root Loops theme, safe-area padding, reduced-motion handling, forced-colors fallbacks, and responsive board/status sizing are part of the iOS Home Screen experience.
+- The light Root Loops theme with a white padded board on a nude backdrop, safe-area padding, reduced-motion handling, forced-colors fallbacks, and responsive board/status sizing are part of the iOS Home Screen experience.
 
 ## Test layout
 

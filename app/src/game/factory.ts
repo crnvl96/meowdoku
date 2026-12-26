@@ -7,7 +7,7 @@ import { generatePuzzle } from './puzzleGenerator'
 export type { Puzzle } from './puzzle'
 export { countPuzzleSolutions, parsePuzzle, solvePuzzle } from './puzzle'
 
-export const BOARD_SIZE = 8
+export const BOARD_SIZE = 9
 
 function assertValidSize(size: number): void {
   if (!isValidBoardSize(size)) {

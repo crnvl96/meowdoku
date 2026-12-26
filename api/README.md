@@ -83,10 +83,10 @@ Additional targets:
 | `PORT`          | `8080`             | Port the HTTP server listens on          |
 | `DATABASE_PATH` | `data/meowdoku.db` | SQLite database file for the saved board |
 
-The database is created on startup and seeded with an 8×8 unmarked board.
+The database is created on startup and seeded with a 9×9 unmarked board.
 
 ## Endpoints
 
 - `GET /healthz` — returns `200 OK` with `{"status":"ok"}`
 - `GET /api/board` — returns the current board with its `size` and `cells`
-- `PUT /api/board` — saves a full board snapshot (for example `{"size":8,"cells":[...]}` with 64 cells) and returns its `size` and `cells`; size must be between 4 and 9 and match the current board
+- `PUT /api/board` — saves a full board snapshot (for example `{"size":9,"cells":[...]}` with 81 cells) and returns its `size` and `cells`; size must be between 4 and 9 and match the current board

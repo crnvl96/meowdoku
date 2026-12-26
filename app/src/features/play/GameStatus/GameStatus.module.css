@@ -12,7 +12,7 @@
 
 .status[data-status='solved'] {
   border-left-color: var(--color-success);
-  background: color-mix(in srgb, var(--color-success) 22%, var(--color-bg));
+  background: color-mix(in srgb, var(--color-success) 22%, var(--color-surface));
 }
 
 @media (max-height: 34rem) {

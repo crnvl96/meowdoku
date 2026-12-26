@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 
 import type { BoardPosition, BoardSnapshot } from '../../../game/board'
 import { cellPosition } from '../../../game/board'
+import type { MarkMode } from '../../../game/cell'
 import type { Puzzle } from '../../../game/factory'
 import type { RegionEdges } from '../Cell/Cell'
 import { Cell } from '../Cell/Cell'
@@ -13,7 +14,7 @@ export type BoardProps = {
   readonly board: BoardSnapshot
   readonly invalidCells: ReadonlySet<number>
   readonly onCellDoublePress: (index: number) => void
-  readonly onCellPress: (index: number) => void
+  readonly onCellPress: (index: number, markMode: MarkMode) => void
   readonly onPressEnd: () => void
   readonly onPressStart: () => void
   readonly puzzle: Puzzle
@@ -46,6 +47,7 @@ export function Board({
 }: BoardProps): ReactElement {
   const { onClick, onDoubleClick, onPointerDown } = useBoardGestures(
     board.size,
+    board.cells,
     onCellPress,
     onCellDoublePress,
     onPressStart,

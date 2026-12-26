@@ -10,18 +10,20 @@ Implemented in [`app/src/game/cell.ts`](../app/src/game/cell.ts).
 
 - **States:** `unmarked`, `excluded`, `occupied` (listed in `CELL_STATES`).
 - **Initial state:** `unmarked` (`INITIAL_CELL_STATE`).
-- **Events:** `toggleMark`, `toggleCat` (`CELL_EVENTS`).
+- **Slide mark modes:** `mark`, `clear` (`MARK_MODES`).
+- **Events:** `toggleMark`, `toggleCat`, `mark`, `clear` (`CELL_EVENTS`).
 - **Transitions:** `CELL_TRANSITIONS` and `transitionCell(state, event)`.
 
-| State | `toggleMark` | `toggleCat` |
-| --- | --- | --- |
-| `unmarked` | `excluded` | `occupied` |
-| `excluded` | `unmarked` | `occupied` |
-| `occupied` | `occupied` | `unmarked` |
+| State | `toggleMark` | `toggleCat` | `mark` | `clear` |
+| --- | --- | --- | --- | --- |
+| `unmarked` | `excluded` | `occupied` | `excluded` | `unmarked` |
+| `excluded` | `unmarked` | `occupied` | `excluded` | `unmarked` |
+| `occupied` | `occupied` | `unmarked` | `occupied` | `occupied` |
 
-`toggleMark` and `toggleCat` are thin named wrappers over the transition table. The server's
-[`CellState`](../api/internal/game/cell.go) owns the same state vocabulary for validation, but
-cells are only transitioned in the app.
+`toggleMark`, `toggleCat`, `markCell`, and `clearCell` are thin named wrappers over the transition
+table. `mark` only affects clear cells, while `clear` only affects X cells; cats stay untouched in
+both modes. The server's [`CellState`](../api/internal/game/cell.go) owns the same state vocabulary
+for validation, but cells are only transitioned in the app.
 
 ## Session load and sync machine
 
@@ -71,10 +73,12 @@ and driven by
 
 The gesture recognizer has three explicit regions:
 
-- **Pointer lifecycle:** `idle` or `pressing` with the active gesture (`startCell`, `visitedCells`,
-  `slid`, `lastPoint`, `pointerId`, `pointerType`). Pointer moves visit each cell once, emit
-  `pressCell` for new cells, exclude the start cell from sliding, and clear any pending touch tap
-  once the pointer leaves the start cell.
+- **Pointer lifecycle:** `idle` or `pressing` with the active gesture (`startCell`, `markMode`,
+  `visitedCells`, `slid`, `lastPoint`, `pointerId`, `pointerType`). The start cell's state fixes
+  `markMode` for the whole gesture: clear starts `mark`, X starts `clear`, and a cat starts no-op.
+  Pointer moves visit each cell once, emit `pressCell` with that fixed mode for new cells, exclude
+  the start cell from sliding, and clear any pending touch tap once the pointer leaves the start
+  cell.
 - **Touch tap recognizer:** `idle` or `candidate(at, cell)`. A touch release on the same cell
   within `DOUBLE_TAP_WINDOW_MS` (500 ms) emits `doublePressCell`; cancellation, sliding, releasing
   elsewhere, or blur clears the candidate.
@@ -94,8 +98,8 @@ Implemented in
 Game feedback is a derived classification of the evaluated board rather than a stored machine:
 `GAME_STATUS_KINDS` enumerates `playing` and `solved`, and `getGameFeedback` maps a board evaluation
 to one of those states. Rule violations do not create a separate status or interrupt play; they are
-returned as `invalidCells`, which render with red borders so the player can correct them and keep
-playing.
+returned as `invalidCells`, which render with emphasized red borders so the player can correct them
+and keep playing.
 
 ## Not modeled as state machines
 

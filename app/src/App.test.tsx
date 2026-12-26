@@ -24,7 +24,7 @@ vi.mock('./api/board', async (importOriginal) => {
 const loadBoardMock = vi.mocked(loadBoard)
 const saveBoardMock = vi.mocked(saveBoard)
 
-const boardSize = 8
+const boardSize = 9
 const testPuzzle = createPuzzle(boardSize, 1)
 const testSolution = solvePuzzle(testPuzzle, 2)[0] as PuzzleSolution
 const unmarkedCells: ReadonlyArray<Cell> = Array.from({ length: boardSize * boardSize }, () => ({
@@ -118,17 +118,23 @@ describe('App', (): void => {
     })
   })
 
-  it('renders an 8x8 board and an accessible page heading', async (): Promise<void> => {
+  it('renders a 9x9 board with unique region colors and an accessible page heading', async (): Promise<void> => {
     render(<App />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Meowdoku' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(64)
+    expect(screen.getAllByRole('button')).toHaveLength(81)
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Row 8, column 8: unmarked cell' }),
+      screen.getByRole('button', { name: 'Row 9, column 9: unmarked cell' }),
     ).toBeInTheDocument()
+    const regionColors = new Set(
+      screen
+        .getAllByRole('button')
+        .map((cell) => cell.style.getPropertyValue('--cell-region-color')),
+    )
+    expect(regionColors.size).toBe(boardSize)
     await waitFor(() => {
       expect(loadBoardMock).toHaveBeenCalledTimes(1)
     })
@@ -196,7 +202,7 @@ describe('App', (): void => {
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
   })
 
-  it('slides across cells toggling clear and X while leaving cats untouched', async (): Promise<void> => {
+  it('slides in mark or clear mode chosen by the start cell while leaving cats untouched', async (): Promise<void> => {
     const initial = snapshotWithStates({ 1: 'occupied', 2: 'excluded' })
     loadBoardMock.mockResolvedValue(initial)
     render(<App />)
@@ -216,7 +222,7 @@ describe('App', (): void => {
 
     fireEvent.pointerMove(third, mouse)
     expect(
-      screen.getByRole('button', { name: 'Row 1, column 3: unmarked cell' }),
+      screen.getByRole('button', { name: 'Row 1, column 3: excluded cell' }),
     ).toBeInTheDocument()
 
     fireEvent.pointerMove(fourth, mouse)
@@ -234,6 +240,7 @@ describe('App', (): void => {
     const afterForwardSlide = snapshotWithStates({
       0: 'excluded',
       1: 'occupied',
+      2: 'excluded',
       3: 'excluded',
     })
     await waitFor(() => {
@@ -258,13 +265,13 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Row 1, column 3: excluded cell' }),
+      screen.getByRole('button', { name: 'Row 1, column 3: unmarked cell' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }),
     ).toBeInTheDocument()
 
-    const afterReverseSlide = snapshotWithStates({ 1: 'occupied', 2: 'excluded' })
+    const afterReverseSlide = snapshotWithStates({ 1: 'occupied' })
     await waitFor(() => {
       expect(saveBoardMock).toHaveBeenCalledTimes(2)
       expect(saveBoardMock).toHaveBeenLastCalledWith(afterReverseSlide)
@@ -272,23 +279,66 @@ describe('App', (): void => {
     })
   })
 
-  it('leaves a cat untouched and skips saving when pressing and releasing on it', async (): Promise<void> => {
-    loadBoardMock.mockResolvedValue(snapshotWithFirstCell('occupied'))
+  it('clears only X cells when sliding from an X cell', async (): Promise<void> => {
+    loadBoardMock.mockResolvedValue(
+      snapshotWithStates({ 0: 'excluded', 2: 'occupied', 3: 'excluded' }),
+    )
     render(<App />)
-    await screen.findByRole('button', { name: 'Row 1, column 1: cell with a cat' })
-    const [first] = getCells()
+    await screen.findByRole('button', { name: 'Row 1, column 1: excluded cell' })
+    const [first, second, third, fourth] = getCells()
     const mouse = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' }
 
     fireEvent.pointerDown(first, mouse)
-    fireEvent.pointerMove(first, mouse)
     expect(
-      screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+      screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
-    fireEvent.pointerUp(first, mouse)
+    fireEvent.pointerMove(second, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }),
+    ).toBeInTheDocument()
+    fireEvent.pointerMove(third, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 3: cell with a cat' }),
+    ).toBeInTheDocument()
+    fireEvent.pointerMove(fourth, mouse)
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }),
+    ).toBeInTheDocument()
+    fireEvent.pointerUp(fourth, mouse)
 
+    const afterClearSlide = snapshotWithStates({ 2: 'occupied' })
+    await waitFor(() => {
+      expect(saveBoardMock).toHaveBeenCalledTimes(1)
+      expect(saveBoardMock).toHaveBeenLastCalledWith(afterClearSlide)
+      expect(readStoredBoard()).toEqual({ board: afterClearSlide, pending: false })
+    })
+  })
+
+  it('leaves all cells unchanged and skips saving when sliding from a cat', async (): Promise<void> => {
+    loadBoardMock.mockResolvedValue(snapshotWithStates({ 0: 'occupied', 2: 'excluded' }))
+    render(<App />)
+    await screen.findByRole('button', { name: 'Row 1, column 1: cell with a cat' })
+    const [first, second, third, fourth] = getCells()
+    const mouse = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' }
+
+    fireEvent.pointerDown(first, mouse)
+    fireEvent.pointerMove(second, mouse)
+    fireEvent.pointerMove(third, mouse)
+    fireEvent.pointerMove(fourth, mouse)
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 3: excluded cell' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }),
+    ).toBeInTheDocument()
+    fireEvent.pointerUp(fourth, mouse)
+
     await settlePromises()
     expect(saveBoardMock).not.toHaveBeenCalled()
   })
@@ -303,9 +353,13 @@ describe('App', (): void => {
     const touch = { button: 0, isPrimary: true, pointerId: 2, pointerType: 'touch' }
 
     fireEvent.pointerDown(first, touch)
-    fireEvent.pointerUp(first, touch)
+    fireEvent.pointerMove(second, touch)
+    fireEvent.pointerUp(second, touch)
     expect(
       screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: excluded cell' }),
     ).toBeInTheDocument()
 
     now.mockReturnValue(1100)
@@ -316,14 +370,14 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Row 1, column 2: excluded cell' }),
+      screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }),
     ).toBeInTheDocument()
 
     now.mockReturnValue(1200)
     fireEvent.pointerDown(second, touch)
     fireEvent.pointerUp(second, touch)
     expect(
-      screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }),
+      screen.getByRole('button', { name: 'Row 1, column 2: excluded cell' }),
     ).toBeInTheDocument()
 
     now.mockReturnValue(1300)
@@ -434,7 +488,7 @@ describe('App', (): void => {
       'false',
     )
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('2 of 8 cats placed.')
+    expect(screen.getByRole('status')).toHaveTextContent('2 of 9 cats placed.')
     expect(screen.queryByText('Two cats cannot share a row.')).not.toBeInTheDocument()
   })
 
@@ -443,12 +497,10 @@ describe('App', (): void => {
     const missingRow = boardSize - 1
     const missingColumn = testSolution[missingRow] as number
     const extraColumn = (missingColumn + 1) % boardSize
-    const sevenSolutionCats = testSolution
+    const solutionCats = testSolution
       .slice(0, missingRow)
       .map((column, row): readonly [number, number] => [row, column])
-    loadBoardMock.mockResolvedValue(
-      snapshotWithCats([...sevenSolutionCats, [missingRow, extraColumn]]),
-    )
+    loadBoardMock.mockResolvedValue(snapshotWithCats([...solutionCats, [missingRow, extraColumn]]))
 
     render(<App />)
 
@@ -460,7 +512,7 @@ describe('App', (): void => {
       2,
     )
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('8 of 8 cats placed.')
+    expect(screen.getByRole('status')).toHaveTextContent('9 of 9 cats placed.')
     expect(screen.queryByText(/cannot share|cannot touch|only one cat/i)).not.toBeInTheDocument()
 
     const editableCell = screen.getAllByRole('button', { name: /: unmarked cell$/ })[0]
@@ -480,7 +532,7 @@ describe('App', (): void => {
       }),
     ).toHaveAttribute('data-invalid', 'false')
     expect(screen.queryByRole('button', { name: /breaks a rule$/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('7 of 8 cats placed.')
+    expect(screen.getByRole('status')).toHaveTextContent('8 of 9 cats placed.')
 
     await user.dblClick(
       screen.getByRole('button', {
@@ -502,7 +554,7 @@ describe('App', (): void => {
 
     await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }))
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 8 cats placed.')
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 9 cats placed.')
 
     await user.dblClick(screen.getByRole('button', { name: 'Row 1, column 5: unmarked cell' }))
     expect(
@@ -512,7 +564,7 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 5: cell with a cat, breaks a rule' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByRole('status')).toHaveTextContent('2 of 8 cats placed.')
+    expect(screen.getByRole('status')).toHaveTextContent('2 of 9 cats placed.')
     expect(screen.queryByText('Two cats cannot share a row.')).not.toBeInTheDocument()
   })
 

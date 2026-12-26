@@ -74,11 +74,30 @@ button.cell:active {
 }
 
 button.cell[data-invalid='true'] {
-  border-color: var(--color-danger);
+  z-index: 1;
+  border-color: var(--color-danger-strong);
+  box-shadow:
+    0 0 0 0.0625rem var(--color-danger-strong),
+    0 0 0.35rem color-mix(in srgb, var(--color-danger-strong) 40%, transparent);
 }
 
 button.cell[data-invalid='true']::after {
-  border-color: var(--color-danger);
+  border-color: var(--color-danger-strong);
+}
+
+@keyframes invalid-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0.0625rem var(--color-danger-strong),
+      0 0 0.35rem color-mix(in srgb, var(--color-danger-strong) 40%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 0.125rem var(--color-danger-strong),
+      0 0 0.85rem color-mix(in srgb, var(--color-danger-strong) 75%, transparent);
+  }
 }
 
 button.cell:focus-visible {
@@ -94,12 +113,18 @@ button.cell:focus-visible {
   button.cell:active {
     scale: 0.97;
   }
+
+  button.cell[data-invalid='true'] {
+    animation: invalid-pulse 1.6s ease-in-out infinite;
+  }
 }
 
 @media (forced-colors: active) {
   button.cell[data-invalid='true'] {
     border-color: CanvasText;
     border-width: 0.25rem;
+    box-shadow: none;
+    animation: none;
   }
 
   button.cell[data-invalid='true']::after {

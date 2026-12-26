@@ -85,8 +85,8 @@ function expectUniquePuzzle(size: number, seed: number): Puzzle {
 }
 
 describe('factory', (): void => {
-  it('uses an 8x8 board by default', (): void => {
-    expect(BOARD_SIZE).toBe(8)
+  it('uses a 9x9 board by default', (): void => {
+    expect(BOARD_SIZE).toBe(9)
   })
 
   it('generates an unmarked board of the requested size', (): void => {

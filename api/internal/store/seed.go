@@ -8,7 +8,7 @@ import (
 	"github.com/crnvl96/meowdoku/api/internal/store/db"
 )
 
-const starterBoardSize = 8
+const starterBoardSize = 9
 
 func (s *SQLite) seed(ctx context.Context) error {
 	cells := make([]game.Cell, starterBoardSize*starterBoardSize)

@@ -777,7 +777,7 @@ async function fetchBoardState(apiBaseUrl: string): Promise<BoardState> {
   return parseBoardState(payload)
 }
 
-const boardSize = 8
+const boardSize = 9
 const emptyBoardStates: ReadonlyArray<string> = Array.from(
   { length: boardSize * boardSize },
   () => 'unmarked',
@@ -873,6 +873,37 @@ try {
   const firstCell = 'Row 1, column 1'
   waitForCell(`${firstCell}: unmarked cell`)
 
+  const themeScript = `(() => {
+    const board = document.querySelector('[aria-label="Meowdoku board"]')
+    if (!(board instanceof HTMLElement)) {
+      throw new Error('board not found')
+    }
+    const boardStyle = getComputedStyle(board)
+    const bodyStyle = getComputedStyle(document.body)
+    const cells = Array.from(document.querySelectorAll('button[data-cell-index]'))
+    const regionColors = new Set(cells.map((cell) => getComputedStyle(cell).backgroundColor))
+    if (boardStyle.backgroundColor !== 'rgb(255, 255, 255)') {
+      throw new Error('board background is not white: ' + boardStyle.backgroundColor)
+    }
+    if (boardStyle.paddingTop === '0px' || boardStyle.paddingLeft === '0px') {
+      throw new Error('board has no padding')
+    }
+    if (bodyStyle.backgroundColor !== 'rgb(232, 213, 196)') {
+      throw new Error('page background is not nude: ' + bodyStyle.backgroundColor)
+    }
+    if (cells.length !== 81) {
+      throw new Error('board does not render 81 cells: ' + String(cells.length))
+    }
+    if (regionColors.size !== 9) {
+      throw new Error('regions repeat colors: ' + String(regionColors.size))
+    }
+    return { ok: true }
+  })()`
+  agentBrowser('theme and board layout', ['eval', themeScript], isEvalResult)
+  console.log(
+    '✓ 9x9 board renders with unique region colors on a white padded surface over a nude background',
+  )
+
   agentBrowser(
     'click unmarked cell',
     ['find', 'role', 'button', 'click', '--name', `${firstCell}: unmarked cell`],
@@ -946,17 +977,17 @@ try {
   expectEqual(ruleFeedback.firstInvalid, 'true', 'first rule-breaking cell')
   expectEqual(ruleFeedback.secondInvalid, 'true', 'second rule-breaking cell')
   expectEqual(ruleFeedback.statusKind, 'playing', 'status while rule broken')
-  expectEqual(ruleFeedback.statusText, '2 of 8 cats placed.', 'progress while rule broken')
+  expectEqual(ruleFeedback.statusText, '2 of 9 cats placed.', 'progress while rule broken')
   if (ruleFeedback.secondBorderColor === ruleFeedback.normalBorderColor) {
     throw new Error('rule-breaking cell border is not red')
   }
-  if (ruleFeedback.secondShadow !== 'none') {
-    throw new Error('rule-breaking cell should not have a glow or shadow')
+  if (ruleFeedback.secondShadow === 'none') {
+    throw new Error('rule-breaking cell has no border glow or shadow')
   }
-  if (ruleFeedback.secondAnimation !== 'none') {
-    throw new Error('rule-breaking cell should not animate')
+  if (ruleFeedback.secondAnimation === 'none') {
+    throw new Error('rule-breaking cell is missing its pulse animation')
   }
-  console.log('✓ rule-breaking cats get red borders without a bottom error message')
+  console.log('✓ rule-breaking cats get emphasized red borders without a bottom error message')
 
   agentBrowser(
     'mark cell while rule broken',
@@ -966,7 +997,7 @@ try {
   waitForCell('Row 2, column 1: excluded cell')
   await waitForBoardState(
     apiBaseUrl,
-    boardStatesWithStates({ 1: 'occupied', 2: 'occupied', 8: 'excluded' }),
+    boardStatesWithStates({ 1: 'occupied', 2: 'occupied', 9: 'excluded' }),
     'edit while rule broken save',
   )
   agentBrowser(
@@ -996,7 +1027,7 @@ try {
   )
   expectEqual(correctedFeedback.secondAnimation, 'none', 'cleared animation')
   expectEqual(correctedFeedback.secondShadow, 'none', 'cleared shadow')
-  expectEqual(correctedFeedback.statusText, '1 of 8 cats placed.', 'progress after correction')
+  expectEqual(correctedFeedback.statusText, '1 of 9 cats placed.', 'progress after correction')
   doubleClickCell('Row 1, column 2')
   waitForCell('Row 1, column 2: unmarked cell')
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'rule break cleanup save')
@@ -1021,46 +1052,63 @@ try {
   mouseSlideCells(0, 3)
   waitForCell('Row 1, column 1: excluded cell')
   waitForCell('Row 1, column 2: cell with a cat')
-  waitForCell('Row 1, column 3: unmarked cell')
+  waitForCell('Row 1, column 3: excluded cell')
   waitForCell('Row 1, column 4: excluded cell')
   await waitForBoardState(
     apiBaseUrl,
-    boardStatesWithStates({ 0: 'excluded', 1: 'occupied', 3: 'excluded' }),
-    'mouse slide save',
+    boardStatesWithStates({
+      0: 'excluded',
+      1: 'occupied',
+      2: 'excluded',
+      3: 'excluded',
+    }),
+    'mouse mark slide save',
   )
-  console.log('✓ mouse slide toggles empty and X cells while leaving cats untouched')
+  console.log(
+    '✓ mouse slide from a clear cell marks clear cells while leaving X and cats untouched',
+  )
 
-  agentBrowser(
-    'clear first slide mark',
-    ['find', 'role', 'button', 'click', '--name', 'Row 1, column 1: excluded cell'],
-    isObject,
-  )
-  waitForCell('Row 1, column 1: unmarked cell')
-  doubleClickCell('Row 1, column 2')
-  waitForCell('Row 1, column 2: unmarked cell')
   agentBrowser(
     'clear fourth slide mark',
     ['find', 'role', 'button', 'click', '--name', 'Row 1, column 4: excluded cell'],
     isObject,
   )
   waitForCell('Row 1, column 4: unmarked cell')
+  await waitForBoardState(
+    apiBaseUrl,
+    boardStatesWithStates({ 0: 'excluded', 1: 'occupied', 2: 'excluded' }),
+    'slide clear-cell setup save',
+  )
+
+  mouseSlideCells(0, 3)
+  waitForCell('Row 1, column 1: unmarked cell')
+  waitForCell('Row 1, column 2: cell with a cat')
+  waitForCell('Row 1, column 3: unmarked cell')
+  waitForCell('Row 1, column 4: unmarked cell')
+  await waitForBoardState(apiBaseUrl, boardStatesWith(1, 'occupied'), 'mouse clear slide save')
+  console.log(
+    '✓ mouse slide from an X cell clears X cells while leaving clear cells and cats untouched',
+  )
+
+  doubleClickCell('Row 1, column 2')
+  waitForCell('Row 1, column 2: unmarked cell')
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'slide cleanup save')
 
-  touchSlideCells(8, 11)
+  touchSlideCells(9, 12)
   waitForCell('Row 2, column 1: excluded cell')
   waitForCell('Row 2, column 4: excluded cell')
   await waitForBoardState(
     apiBaseUrl,
-    boardStatesWithStates({ 8: 'excluded', 9: 'excluded', 10: 'excluded', 11: 'excluded' }),
+    boardStatesWithStates({ 9: 'excluded', 10: 'excluded', 11: 'excluded', 12: 'excluded' }),
     'touch slide save',
   )
-  console.log('✓ touch slide toggles every crossed empty cell to X')
+  console.log('✓ touch slide from a clear cell marks every crossed clear cell to X')
 
-  touchSlideCells(8, 11)
+  touchSlideCells(9, 12)
   waitForCell('Row 2, column 1: unmarked cell')
   waitForCell('Row 2, column 4: unmarked cell')
   await waitForBoardState(apiBaseUrl, emptyBoardStates, 'touch slide clear save')
-  console.log('✓ touch slide toggles every crossed X back to empty')
+  console.log('✓ touch slide from an X cell clears every crossed X back to empty')
 
   await waitForControlledServiceWorker()
   console.log('✓ service worker is active and controlling the app')

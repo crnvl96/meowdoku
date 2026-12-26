@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 
+import type { Cell, CellState, MarkMode } from '../../../game/cell'
 import type { GestureEvent, GestureState, PointerPoint } from './gestureMachine'
 import { createGestureState, getPressedGesture, transitionGesture } from './gestureMachine'
 
@@ -103,9 +104,20 @@ function collectMovedCells(
   return indices
 }
 
+function getCellState(
+  cells: ReadonlyArray<Cell>,
+  index: number | undefined,
+): CellState | undefined {
+  if (index === undefined) {
+    return undefined
+  }
+  return cells[index]?.state
+}
+
 export function useBoardGestures(
   size: number,
-  onCellPress: (index: number) => void,
+  cells: ReadonlyArray<Cell>,
+  onCellPress: (index: number, markMode: MarkMode) => void,
   onCellDoublePress: (index: number) => void,
   onPressStart: () => void,
   onPressEnd: () => void,
@@ -126,7 +138,7 @@ export function useBoardGestures(
             onPressEnd()
             break
           case 'pressCell':
-            onCellPress(action.cell)
+            onCellPress(action.cell, action.markMode)
             break
           case 'doublePressCell':
             onCellDoublePress(action.cell)
@@ -198,9 +210,11 @@ export function useBoardGestures(
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     gestureBoard.current = event.currentTarget
+    const cell = getCellIndex(event.target, event.currentTarget)
     dispatch({
       button: event.button,
-      cell: getCellIndex(event.target, event.currentTarget),
+      cell,
+      cellState: getCellState(cells, cell),
       isPrimary: event.isPrimary,
       point: { x: event.clientX, y: event.clientY },
       pointerId: event.pointerId,
@@ -211,8 +225,10 @@ export function useBoardGestures(
 
   const handleClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
     // Pointer presses are handled on pointerdown; detail 0 identifies keyboard or programmatic activation.
+    const cell = getCellIndex(event.target, event.currentTarget)
     dispatch({
-      cell: getCellIndex(event.target, event.currentTarget),
+      cell,
+      cellState: getCellState(cells, cell),
       detail: event.detail,
       now: Date.now(),
       type: 'click',

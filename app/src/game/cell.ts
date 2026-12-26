@@ -2,7 +2,11 @@ export const CELL_STATES = ['unmarked', 'occupied', 'excluded'] as const
 
 export type CellState = (typeof CELL_STATES)[number]
 
-export const CELL_EVENTS = ['toggleMark', 'toggleCat'] as const
+export const MARK_MODES = ['mark', 'clear'] as const
+
+export type MarkMode = (typeof MARK_MODES)[number]
+
+export const CELL_EVENTS = ['toggleMark', 'toggleCat', 'mark', 'clear'] as const
 
 export type CellEvent = (typeof CELL_EVENTS)[number]
 
@@ -20,14 +24,20 @@ export type CellTransitionTable = {
 
 export const CELL_TRANSITIONS: CellTransitionTable = {
   excluded: {
+    clear: 'unmarked',
+    mark: 'excluded',
     toggleCat: 'occupied',
     toggleMark: 'unmarked',
   },
   occupied: {
+    clear: 'occupied',
+    mark: 'occupied',
     toggleCat: 'unmarked',
     toggleMark: 'occupied',
   },
   unmarked: {
+    clear: 'unmarked',
+    mark: 'excluded',
     toggleCat: 'occupied',
     toggleMark: 'excluded',
   },
@@ -47,4 +57,12 @@ export function toggleMark(state: CellState): CellState {
 
 export function toggleCat(state: CellState): CellState {
   return transitionCell(state, 'toggleCat')
+}
+
+export function markCell(state: CellState): CellState {
+  return transitionCell(state, 'mark')
+}
+
+export function clearCell(state: CellState): CellState {
+  return transitionCell(state, 'clear')
 }

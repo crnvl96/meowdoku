@@ -57,12 +57,16 @@ describe('Cell', (): void => {
     expect(onDoublePress).toHaveBeenCalledTimes(2)
   })
 
-  it('matches and wraps the configured region color tokens', (): void => {
+  it('matches unique and wrapping region color tokens', (): void => {
     const tokensCss = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8')
     const tokenIndices = Array.from(tokensCss.matchAll(/--color-region-(\d+):/g), (match) =>
       Number(match[1]),
     ).sort((first, second) => first - second)
     expect(tokenIndices).toEqual(Array.from({ length: REGION_COLOR_COUNT }, (_, index) => index))
+    const tokenColors = Array.from(tokensCss.matchAll(/--color-region-\d+:\s*([^;]+);/g), (match) =>
+      match[1]?.trim(),
+    )
+    expect(new Set(tokenColors).size).toBe(REGION_COLOR_COUNT)
 
     render(<Cell {...baseProps} region={REGION_COLOR_COUNT + 1} />)
     const cell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })

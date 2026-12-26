@@ -44,7 +44,7 @@ The app evaluates the four standard rules against the board and puzzle:
 - one cat per region
 - no two cats touching, including diagonally
 
-Rule evaluation returns violations used to outline rule-breaking cats in red and determines when the board is solved. Breaking a rule keeps the board playable so the player can fix it and continue. The server does not evaluate these rules.
+Rule evaluation returns violations used to outline rule-breaking cats with emphasized red borders and determines when the board is solved. Breaking a rule keeps the board playable so the player can fix it and continue. The server does not evaluate these rules.
 
 ## Persistence
 

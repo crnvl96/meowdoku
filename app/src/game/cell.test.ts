@@ -5,7 +5,10 @@ import {
   CELL_STATES,
   CELL_TRANSITIONS,
   INITIAL_CELL_STATE,
+  MARK_MODES,
+  clearCell,
   createCell,
+  markCell,
   toggleCat,
   toggleMark,
   transitionCell,
@@ -19,6 +22,10 @@ describe('createCell', (): void => {
   it('defines the three cell states', (): void => {
     expect(CELL_STATES).toEqual(['unmarked', 'occupied', 'excluded'])
   })
+
+  it('defines the two slide mark modes', (): void => {
+    expect(MARK_MODES).toEqual(['mark', 'clear'])
+  })
 })
 
 describe('cell state machine', (): void => {
@@ -28,7 +35,7 @@ describe('cell state machine', (): void => {
   })
 
   it('defines a valid transition for every state and event pair', (): void => {
-    expect(CELL_EVENTS).toEqual(['toggleMark', 'toggleCat'])
+    expect(CELL_EVENTS).toEqual(['toggleMark', 'toggleCat', 'mark', 'clear'])
     for (const state of CELL_STATES) {
       for (const event of CELL_EVENTS) {
         expect(CELL_TRANSITIONS[state][event]).toBe(transitionCell(state, event))
@@ -44,6 +51,12 @@ describe('cell state machine', (): void => {
     ['unmarked', 'toggleCat', 'occupied'],
     ['excluded', 'toggleCat', 'occupied'],
     ['occupied', 'toggleCat', 'unmarked'],
+    ['unmarked', 'mark', 'excluded'],
+    ['excluded', 'mark', 'excluded'],
+    ['occupied', 'mark', 'occupied'],
+    ['unmarked', 'clear', 'unmarked'],
+    ['excluded', 'clear', 'unmarked'],
+    ['occupied', 'clear', 'occupied'],
   ] as const)('transitions %s on %s to %s', (state, event, expected): void => {
     expect(transitionCell(state, event)).toBe(expected)
   })
@@ -54,6 +67,22 @@ describe('toggleMark', (): void => {
     expect(toggleMark('unmarked')).toBe('excluded')
     expect(toggleMark('excluded')).toBe('unmarked')
     expect(toggleMark('occupied')).toBe('occupied')
+  })
+})
+
+describe('markCell', (): void => {
+  it('marks only unmarked cells and leaves X and cats untouched', (): void => {
+    expect(markCell('unmarked')).toBe('excluded')
+    expect(markCell('excluded')).toBe('excluded')
+    expect(markCell('occupied')).toBe('occupied')
+  })
+})
+
+describe('clearCell', (): void => {
+  it('clears only excluded cells and leaves clear cells and cats untouched', (): void => {
+    expect(clearCell('unmarked')).toBe('unmarked')
+    expect(clearCell('excluded')).toBe('unmarked')
+    expect(clearCell('occupied')).toBe('occupied')
   })
 })
 

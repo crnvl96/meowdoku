@@ -106,9 +106,16 @@ describe('Board', (): void => {
     expect(bottomRightCell).toHaveAttribute('data-region-right', 'true')
     expect(bottomRightCell).toHaveAttribute('data-region-bottom', 'true')
 
-    await user.click(occupiedCell)
+    await user.click(topLeftCell)
     expect(onCellPress).toHaveBeenCalledTimes(1)
-    expect(onCellPress).toHaveBeenCalledWith(1)
+    expect(onCellPress).toHaveBeenCalledWith(0, 'mark')
+
+    await user.click(excludedCell)
+    expect(onCellPress).toHaveBeenCalledTimes(2)
+    expect(onCellPress).toHaveBeenCalledWith(2, 'clear')
+
+    await user.click(occupiedCell)
+    expect(onCellPress).toHaveBeenCalledTimes(2)
 
     await user.dblClick(occupiedCell)
     expect(onCellDoublePress).toHaveBeenCalledTimes(1)
@@ -139,18 +146,18 @@ describe('Board', (): void => {
     expect(onPressStart).toHaveBeenCalledTimes(3)
   })
 
-  it('toggles each newly visited cell once while a pointer slides', (): void => {
+  it('applies the start cell mark mode to each newly visited cell once while sliding', (): void => {
     const { onCellPress, onPressEnd, onPressStart } = renderBoard()
     const cells = getCells()
 
     fireEvent.pointerDown(cells[0], mousePointer)
     expect(onPressStart).toHaveBeenCalledTimes(1)
     expect(onCellPress).toHaveBeenCalledTimes(1)
-    expect(onCellPress).toHaveBeenLastCalledWith(0)
+    expect(onCellPress).toHaveBeenLastCalledWith(0, 'mark')
 
     fireEvent.pointerMove(cells[1], mousePointer)
     expect(onCellPress).toHaveBeenCalledTimes(2)
-    expect(onCellPress).toHaveBeenLastCalledWith(1)
+    expect(onCellPress).toHaveBeenLastCalledWith(1, 'mark')
 
     fireEvent.pointerMove(cells[1], mousePointer)
     expect(onCellPress).toHaveBeenCalledTimes(2)
@@ -158,7 +165,12 @@ describe('Board', (): void => {
     fireEvent.pointerMove(cells[2], mousePointer)
     fireEvent.pointerMove(cells[3], mousePointer)
     fireEvent.pointerMove(cells[0], mousePointer)
-    expect(onCellPress.mock.calls).toEqual([[0], [1], [2], [3]])
+    expect(onCellPress.mock.calls).toEqual([
+      [0, 'mark'],
+      [1, 'mark'],
+      [2, 'mark'],
+      [3, 'mark'],
+    ])
 
     fireEvent.pointerUp(cells[3], mousePointer)
     expect(onPressEnd).toHaveBeenCalledTimes(1)
@@ -266,17 +278,17 @@ describe('Board', (): void => {
     expect(onCellPress).toHaveBeenCalledTimes(1)
     expect(onCellDoublePress).not.toHaveBeenCalled()
 
-    fireEvent.click(cells[1])
-    fireEvent.doubleClick(cells[1])
+    fireEvent.click(cells[3])
+    fireEvent.doubleClick(cells[3])
     expect(onCellPress).toHaveBeenCalledTimes(2)
-    expect(onCellPress).toHaveBeenLastCalledWith(1)
+    expect(onCellPress).toHaveBeenLastCalledWith(3, 'mark')
     expect(onCellDoublePress).toHaveBeenCalledTimes(1)
-    expect(onCellDoublePress).toHaveBeenCalledWith(1)
+    expect(onCellDoublePress).toHaveBeenCalledWith(3)
 
     now.mockReturnValue(1601)
     fireEvent.click(cells[0])
     expect(onCellPress).toHaveBeenCalledTimes(3)
-    expect(onCellPress).toHaveBeenLastCalledWith(0)
+    expect(onCellPress).toHaveBeenLastCalledWith(0, 'mark')
   })
 
   it('includes cells crossed between pointer events when sliding quickly', (): void => {
@@ -333,6 +345,10 @@ describe('Board', (): void => {
       window.dispatchEvent(move)
     })
 
-    expect(onCellPress.mock.calls).toEqual([[0], [1], [2]])
+    expect(onCellPress.mock.calls).toEqual([
+      [0, 'mark'],
+      [1, 'mark'],
+      [2, 'mark'],
+    ])
   })
 })

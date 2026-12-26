@@ -20,30 +20,31 @@
   --palette-bright-white: #e5dff1;
 
   /* Light theme derived from the palette. */
-  --color-bg: var(--palette-foreground);
-  --color-surface: var(--palette-bright-white);
+  --color-bg: #e8d5c4;
+  --color-board-bg: #ffffff;
+  --color-surface: var(--color-board-bg);
   --color-text: var(--palette-black);
   --color-border: var(--palette-bright-black);
   --color-danger: var(--palette-red);
+  --color-danger-strong: #e11d48;
   --color-success: var(--palette-green);
 
-  /* Bright colors keep region fills soft on the light background; base colors extend to 12 regions. */
-  --color-region-0: var(--palette-bright-red);
-  --color-region-1: var(--palette-bright-green);
-  --color-region-2: var(--palette-bright-yellow);
-  --color-region-3: var(--palette-bright-blue);
-  --color-region-4: var(--palette-bright-magenta);
-  --color-region-5: var(--palette-bright-cyan);
-  --color-region-6: var(--palette-red);
-  --color-region-7: var(--palette-green);
-  --color-region-8: var(--palette-yellow);
-  --color-region-9: var(--palette-blue);
-  --color-region-10: var(--palette-magenta);
-  --color-region-11: var(--palette-cyan);
+  /* Nine distinct region colors cover every supported board size without repeats. */
+  --color-region-0: #e6949a;
+  --color-region-1: #e8aa76;
+  --color-region-2: #dfc56a;
+  --color-region-3: #8ebf73;
+  --color-region-4: #63c0bf;
+  --color-region-5: #88b1e5;
+  --color-region-6: #9695df;
+  --color-region-7: #c899de;
+  --color-region-8: #df92c4;
 
   --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
 
+  --space-2: 0.5rem;
   --space-4: 1rem;
 
   --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
 }

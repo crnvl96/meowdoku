@@ -4,8 +4,8 @@ import type { CellState } from '../../../game/cell'
 
 import styles from './Cell.module.css'
 
-// Matches the --color-region-0..11 tokens in styles/tokens.css.
-export const REGION_COLOR_COUNT = 12
+// Matches the --color-region-0..8 tokens in styles/tokens.css.
+export const REGION_COLOR_COUNT = 9
 
 const stateAriaLabels: Record<CellState, string> = {
   excluded: 'Excluded cell',

@@ -38,8 +38,8 @@ func TestOpenSQLiteSeedsStarterBoard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBoard() error = %v", err)
 	}
-	if board.Size != 8 || len(board.Cells) != 64 {
-		t.Fatalf("board = %+v, want size 8 with 64 cells", board)
+	if board.Size != 9 || len(board.Cells) != 81 {
+		t.Fatalf("board = %+v, want size 9 with 81 cells", board)
 	}
 	for index, cell := range board.Cells {
 		if cell.State != game.StateUnmarked {

@@ -53,17 +53,17 @@ func TestNewBoardAcceptsAllCellStates(t *testing.T) {
 }
 
 func TestNewBoardSizeSquaredCells(t *testing.T) {
-	cells := unmarkedCells(8)
+	cells := unmarkedCells(9)
 
-	board, err := NewBoard(8, cells)
+	board, err := NewBoard(9, cells)
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
-	if board.Size != 8 {
-		t.Fatalf("Size = %d, want 8", board.Size)
+	if board.Size != 9 {
+		t.Fatalf("Size = %d, want 9", board.Size)
 	}
-	if len(board.Cells) != 64 {
-		t.Fatalf("len(Cells) = %d, want 64", len(board.Cells))
+	if len(board.Cells) != 81 {
+		t.Fatalf("len(Cells) = %d, want 81", len(board.Cells))
 	}
 }
 

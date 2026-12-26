@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import type { CellState } from '../../../game/cell'
 import type { GestureEvent, GestureState } from './gestureMachine'
 import {
   DOUBLE_TAP_WINDOW_MS,
@@ -13,22 +14,28 @@ const pointerPoint = { x: 4, y: 8 }
 function pointerDown(
   cell: number | undefined,
   pointerType = 'mouse',
-  overrides: Partial<GestureEvent> = {},
+  overrides: Partial<Extract<GestureEvent, { type: 'pointerDown' }>> = {},
 ): GestureEvent {
   return {
     button: 0,
     cell,
+    cellState: cell === undefined ? undefined : 'unmarked',
     isPrimary: true,
     point: pointerPoint,
     pointerId: 1,
     pointerType,
     type: 'pointerDown',
     ...overrides,
-  } as GestureEvent
+  }
 }
 
-function pressingState(cell: number, pointerType = 'mouse'): GestureState {
-  return transitionGesture(createGestureState(), pointerDown(cell, pointerType)).state
+function pressingState(
+  cell: number,
+  pointerType = 'mouse',
+  cellState: CellState = 'unmarked',
+): GestureState {
+  return transitionGesture(createGestureState(), pointerDown(cell, pointerType, { cellState }))
+    .state
 }
 
 function tappedState(cell: number, at: number): GestureState {
@@ -54,10 +61,14 @@ describe('gesture machine pointer lifecycle', (): void => {
   it('enters pressing on a primary button press over a cell and presses that cell', (): void => {
     const result = transitionGesture(createGestureState(), pointerDown(3))
 
-    expect(result.actions).toEqual([{ type: 'beginPress' }, { cell: 3, type: 'pressCell' }])
+    expect(result.actions).toEqual([
+      { type: 'beginPress' },
+      { cell: 3, markMode: 'mark', type: 'pressCell' },
+    ])
     expect(result.state.pointer).toEqual({
       gesture: {
         lastPoint: pointerPoint,
+        markMode: 'mark',
         pointerId: 1,
         pointerType: 'mouse',
         slid: false,
@@ -66,6 +77,40 @@ describe('gesture machine pointer lifecycle', (): void => {
       },
       kind: 'pressing',
     })
+  })
+
+  it('chooses clear mode when pressing an X cell', (): void => {
+    const result = transitionGesture(
+      createGestureState(),
+      pointerDown(3, 'mouse', { cellState: 'excluded' }),
+    )
+
+    expect(result.actions).toEqual([
+      { type: 'beginPress' },
+      { cell: 3, markMode: 'clear', type: 'pressCell' },
+    ])
+    if (result.state.pointer.kind === 'pressing') {
+      expect(result.state.pointer.gesture.markMode).toBe('clear')
+    }
+  })
+
+  it('does not mark or clear when pressing a cat cell', (): void => {
+    const pressed = transitionGesture(
+      createGestureState(),
+      pointerDown(1, 'mouse', { cellState: 'occupied' }),
+    )
+
+    expect(pressed.actions).toEqual([{ type: 'beginPress' }])
+    if (pressed.state.pointer.kind === 'pressing') {
+      expect(pressed.state.pointer.gesture.markMode).toBeUndefined()
+    }
+    const moved = transitionGesture(pressed.state, {
+      cells: [1, 2, 3],
+      point: { x: 10, y: 20 },
+      pointerId: 1,
+      type: 'pointerMove',
+    })
+    expect(moved.actions).toEqual([])
   })
 
   it.each([
@@ -112,12 +157,13 @@ describe('gesture machine pointer lifecycle', (): void => {
     })
 
     expect(moved.actions).toEqual([
-      { cell: 3, type: 'pressCell' },
-      { cell: 1, type: 'pressCell' },
+      { cell: 3, markMode: 'mark', type: 'pressCell' },
+      { cell: 1, markMode: 'mark', type: 'pressCell' },
     ])
     expect(moved.state.pointer).toEqual({
       gesture: {
         lastPoint: { x: 10, y: 20 },
+        markMode: 'mark',
         pointerId: 1,
         pointerType: 'mouse',
         slid: true,
@@ -126,6 +172,21 @@ describe('gesture machine pointer lifecycle', (): void => {
       },
       kind: 'pressing',
     })
+  })
+
+  it('carries the start cell mark mode across the whole slide', (): void => {
+    const pressing = pressingState(2, 'mouse', 'excluded')
+    const moved = transitionGesture(pressing, {
+      cells: [2, 3, 1],
+      point: { x: 10, y: 20 },
+      pointerId: 1,
+      type: 'pointerMove',
+    })
+
+    expect(moved.actions).toEqual([
+      { cell: 3, markMode: 'clear', type: 'pressCell' },
+      { cell: 1, markMode: 'clear', type: 'pressCell' },
+    ])
   })
 
   it('does not treat revisiting the start cell as sliding but clears a pending tap on movement', (): void => {
@@ -152,7 +213,7 @@ describe('gesture machine pointer lifecycle', (): void => {
       pointerId: 1,
       type: 'pointerMove',
     })
-    expect(moved.actions).toEqual([{ cell: 1, type: 'pressCell' }])
+    expect(moved.actions).toEqual([{ cell: 1, markMode: 'mark', type: 'pressCell' }])
     expect(moved.state.touchTap).toEqual({ kind: 'idle' })
     if (moved.state.pointer.kind === 'pressing') {
       expect(moved.state.pointer.gesture.slid).toBe(true)
@@ -380,22 +441,56 @@ describe('gesture machine click and double click events', (): void => {
   it('presses cells only for detail-0 activation outside suppression', (): void => {
     const initial = createGestureState()
 
-    expect(transitionGesture(initial, { cell: 1, detail: 1, now: 1000, type: 'click' })).toEqual({
-      actions: [],
-      state: initial,
-    })
     expect(
-      transitionGesture(initial, { cell: undefined, detail: 0, now: 1000, type: 'click' }),
+      transitionGesture(initial, {
+        cell: 1,
+        cellState: 'unmarked',
+        detail: 1,
+        now: 1000,
+        type: 'click',
+      }),
+    ).toEqual({ actions: [], state: initial })
+    expect(
+      transitionGesture(initial, {
+        cell: undefined,
+        cellState: undefined,
+        detail: 0,
+        now: 1000,
+        type: 'click',
+      }),
     ).toEqual({ actions: [], state: initial })
 
     const activated = transitionGesture(initial, {
       cell: 1,
+      cellState: 'unmarked',
       detail: 0,
       now: 1000,
       type: 'click',
     })
-    expect(activated.actions).toEqual([{ cell: 1, type: 'pressCell' }])
+    expect(activated.actions).toEqual([{ cell: 1, markMode: 'mark', type: 'pressCell' }])
     expect(activated.state).toBe(initial)
+  })
+
+  it('chooses clear mode for activated X cells and ignores activated cats', (): void => {
+    const initial = createGestureState()
+
+    const cleared = transitionGesture(initial, {
+      cell: 1,
+      cellState: 'excluded',
+      detail: 0,
+      now: 1000,
+      type: 'click',
+    })
+    expect(cleared.actions).toEqual([{ cell: 1, markMode: 'clear', type: 'pressCell' }])
+
+    const catPressed = transitionGesture(initial, {
+      cell: 1,
+      cellState: 'occupied',
+      detail: 0,
+      now: 1000,
+      type: 'click',
+    })
+    expect(catPressed).toEqual({ actions: [], state: initial })
   })
 
   it('suppresses clicks on touched cells until the suppression window ends', (): void => {
@@ -404,6 +499,7 @@ describe('gesture machine click and double click events', (): void => {
 
     const suppressed = transitionGesture(tapped, {
       cell: 0,
+      cellState: 'unmarked',
       detail: 0,
       now: until - 1,
       type: 'click',
@@ -413,19 +509,21 @@ describe('gesture machine click and double click events', (): void => {
 
     const otherCell = transitionGesture(tapped, {
       cell: 1,
+      cellState: 'unmarked',
       detail: 0,
       now: until - 1,
       type: 'click',
     })
-    expect(otherCell.actions).toEqual([{ cell: 1, type: 'pressCell' }])
+    expect(otherCell.actions).toEqual([{ cell: 1, markMode: 'mark', type: 'pressCell' }])
 
     const expired = transitionGesture(tapped, {
       cell: 0,
+      cellState: 'unmarked',
       detail: 0,
       now: until,
       type: 'click',
     })
-    expect(expired.actions).toEqual([{ cell: 0, type: 'pressCell' }])
+    expect(expired.actions).toEqual([{ cell: 0, markMode: 'mark', type: 'pressCell' }])
   })
 
   it('suppresses double clicks on touched cells and activates others', (): void => {
