@@ -13,9 +13,19 @@ const (
 	StateExcluded CellState = "excluded"
 )
 
+// Valid reports whether the state is a known cell state.
+func (s CellState) Valid() bool {
+	switch s {
+	case StateUnmarked, StateOccupied, StateExcluded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Cell is a single square of the puzzle grid.
 type Cell struct {
-	State CellState
+	State CellState `json:"state"`
 }
 
 // NewCell returns an unmarked cell.
