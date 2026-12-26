@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadBoard, saveBoard } from './api/board'
@@ -557,6 +558,42 @@ describe('App', (): void => {
         pending: false,
       })
     })
+  })
+
+  it('ignores a stale StrictMode load failure while the restarted load is still in flight', async (): Promise<void> => {
+    let rejectFirst: ((reason?: unknown) => void) | undefined
+    const firstLoad = new Promise<BoardSnapshot>((_resolve, reject) => {
+      rejectFirst = reject
+    })
+    let resolveSecond: ((board: BoardSnapshot) => void) | undefined
+    const secondLoad = new Promise<BoardSnapshot>((resolve) => {
+      resolveSecond = resolve
+    })
+    loadBoardMock.mockReturnValueOnce(firstLoad).mockReturnValueOnce(secondLoad)
+
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(2)
+    })
+
+    await act(async (): Promise<void> => {
+      rejectFirst?.(new Error('stale offline'))
+      await firstLoad.catch(() => undefined)
+    })
+
+    await act(async (): Promise<void> => {
+      resolveSecond?.(snapshotWithFirstCell('occupied'))
+      await secondLoad
+    })
+
+    expect(
+      await screen.findByRole('button', { name: 'Row 1, column 1: cell with a cat' }),
+    ).toBeInTheDocument()
+    expect(readStoredBoard()).toEqual({ board: snapshotWithFirstCell('occupied'), pending: false })
   })
 
   it('ignores a server load that resolves after unmount', async (): Promise<void> => {

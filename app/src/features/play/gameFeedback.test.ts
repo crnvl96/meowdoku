@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { BoardSnapshot } from '../../game/board'
 import { createBoard, createPuzzle } from '../../game/factory'
-import { getGameFeedback } from './gameFeedback'
+import { GAME_STATUS_KINDS, getGameFeedback } from './gameFeedback'
 
 const puzzle = createPuzzle(4)
 const size = 4
@@ -18,6 +18,10 @@ function boardWithCats(
 }
 
 describe('getGameFeedback', (): void => {
+  it('defines the explicit game status kinds', (): void => {
+    expect(GAME_STATUS_KINDS).toEqual(['playing', 'violation', 'solved'])
+  })
+
   it('reports progress on an empty or partial board', (): void => {
     const empty = getGameFeedback(createBoard(size), puzzle)
     expect([...empty.invalidCells]).toEqual([])

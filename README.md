@@ -66,6 +66,7 @@ E2E requires a Docker-compatible container runtime.
 - [Rules](docs/rules.md) — how to play: goal, marks, and controls
 - [Architecture](docs/architecture.md) — current app, PWA, and server responsibilities and data flow
 - [Entities](docs/entities.md) — domain model and persistence
+- [State machines](docs/state-machines.md) — explicit cell, session-sync, gesture, and game-status state machines
 - [Development guide](DEVELOPMENT.md) — Docker/local workflow, project layout, sqlc changes, verification, and coding notes
 - [API README](api/README.md) — API development, configuration, SQL generation, verification
 - [App README](app/README.md) — frontend/PWA development, styling, verification

@@ -3,12 +3,14 @@ import type { Puzzle } from '../../game/factory'
 import type { BoardEvaluation, RuleName } from '../../game/ruleset'
 import { evaluateBoard } from '../../game/ruleset'
 
-export type GameStatusKind = 'playing' | 'violation' | 'solved'
+export const GAME_STATUS_KINDS = ['playing', 'violation', 'solved'] as const
 
-export type GameStatus = {
-  readonly kind: GameStatusKind
-  readonly message: string
-}
+export type GameStatusKind = (typeof GAME_STATUS_KINDS)[number]
+
+export type GameStatus =
+  | { readonly kind: 'playing'; readonly message: string }
+  | { readonly kind: 'violation'; readonly message: string }
+  | { readonly kind: 'solved'; readonly message: string }
 
 export type GameFeedback = {
   readonly invalidCells: ReadonlySet<number>

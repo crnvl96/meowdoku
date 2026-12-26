@@ -9,6 +9,8 @@ import { BOARD_SIZE, createBoard, createPuzzle } from '../../game/factory'
 import { readStoredBoard, storeBoard } from './boardStorage'
 import type { GameFeedback } from './gameFeedback'
 import { getGameFeedback } from './gameFeedback'
+import type { SessionCommand, SessionEvent, SessionState } from './sessionMachine'
+import { createSessionState, transitionSession } from './sessionMachine'
 
 export type GameSession = {
   readonly board: BoardSnapshot
@@ -18,40 +20,6 @@ export type GameSession = {
   readonly puzzle: Puzzle
 }
 
-type MutableRef<T> = {
-  current: T
-}
-
-function flushSaveQueue(
-  pendingBoard: MutableRef<BoardSnapshot | undefined>,
-  isSaving: MutableRef<boolean>,
-): void {
-  if (isSaving.current) {
-    return
-  }
-  const snapshot = pendingBoard.current
-  if (snapshot === undefined) {
-    return
-  }
-  isSaving.current = true
-  void saveBoard(snapshot)
-    .then(() => {
-      if (pendingBoard.current === snapshot) {
-        pendingBoard.current = undefined
-        storeBoard(snapshot, false)
-      }
-    })
-    .catch(() => {
-      // Keep the snapshot pending; retry when back online or visible again.
-    })
-    .finally(() => {
-      isSaving.current = false
-      if (pendingBoard.current !== undefined && pendingBoard.current !== snapshot) {
-        flushSaveQueue(pendingBoard, isSaving)
-      }
-    })
-}
-
 export function useGameSession(): GameSession {
   const [storedBoard] = useState(readStoredBoard)
   const [board, setBoard] = useState<BoardSnapshot>(
@@ -59,59 +27,90 @@ export function useGameSession(): GameSession {
   )
   const puzzle = useMemo(() => createPuzzle(board.size), [board.size])
   const boardRef = useRef(board)
-  const hasEditedBoard = useRef(storedBoard?.pending ?? false)
-  const pendingBoard = useRef<BoardSnapshot | undefined>(
-    storedBoard?.pending === true ? storedBoard.board : undefined,
-  )
-  const isSaving = useRef(false)
-  const flush = useCallback((): void => {
-    flushSaveQueue(pendingBoard, isSaving)
+  const sessionState = useRef<SessionState>(createSessionState(storedBoard))
+  const dispatchRef = useRef<(event: SessionEvent) => void>(() => undefined)
+  const loadAttempt = useRef(0)
+  const mountedRef = useRef(true)
+
+  const runCommand = useCallback((command: SessionCommand): void => {
+    switch (command.type) {
+      case 'applyBoard':
+        boardRef.current = command.board
+        setBoard(command.board)
+        break
+      case 'cachePending':
+        storeBoard(command.snapshot, true)
+        break
+      case 'cacheSynced':
+        storeBoard(command.snapshot, false)
+        break
+      case 'loadBoard': {
+        loadAttempt.current += 1
+        const attempt = loadAttempt.current
+        void loadBoard()
+          .then((loaded) => {
+            if (mountedRef.current && loadAttempt.current === attempt) {
+              dispatchRef.current({ board: loaded, type: 'loadSucceeded' })
+            }
+          })
+          .catch(() => {
+            if (mountedRef.current && loadAttempt.current === attempt) {
+              dispatchRef.current({ type: 'loadFailed' })
+            }
+          })
+        break
+      }
+      case 'saveBoard':
+        void saveBoard(command.snapshot)
+          .then(() => {
+            dispatchRef.current({ snapshot: command.snapshot, type: 'saveSucceeded' })
+          })
+          .catch(() => {
+            dispatchRef.current({ snapshot: command.snapshot, type: 'saveFailed' })
+          })
+        break
+    }
   }, [])
 
-  useEffect(() => {
-    if (hasEditedBoard.current) {
-      flush()
-      return
-    }
-    let active = true
-    void loadBoard()
-      .then((loaded) => {
-        if (!active || hasEditedBoard.current) {
-          return
-        }
-        boardRef.current = loaded
-        setBoard(loaded)
-        storeBoard(loaded, false)
-      })
-      .catch(() => {
-        // Keep the local board playable if the server cannot be reached.
-      })
-    return () => {
-      active = false
-    }
-  }, [flush])
+  const dispatch = useCallback(
+    (event: SessionEvent): void => {
+      const { commands, state } = transitionSession(sessionState.current, event)
+      sessionState.current = state
+      for (const command of commands) {
+        runCommand(command)
+      }
+    },
+    [runCommand],
+  )
 
   useEffect(() => {
+    dispatchRef.current = dispatch
+  }, [dispatch])
+
+  useEffect(() => {
+    mountedRef.current = true
+    dispatch({ type: 'mount' })
+    return () => {
+      mountedRef.current = false
+    }
+  }, [dispatch])
+
+  useEffect(() => {
+    const retry = (): void => {
+      dispatch({ type: 'retry' })
+    }
     const handleVisibilityChange = (): void => {
       if (document.visibilityState === 'visible') {
-        flush()
+        retry()
       }
     }
-    window.addEventListener('online', flush)
+    window.addEventListener('online', retry)
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      window.removeEventListener('online', flush)
+      window.removeEventListener('online', retry)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [flush])
-
-  const persist = useCallback(
-    (snapshot: BoardSnapshot): void => {
-      pendingBoard.current = snapshot
-      flush()
-    },
-    [flush],
-  )
+  }, [dispatch])
 
   const updateCell = useCallback(
     (index: number, transition: (state: CellState) => CellState): void => {
@@ -121,17 +120,15 @@ export function useGameSession(): GameSession {
       if (nextState === currentCell.state) {
         return
       }
-      hasEditedBoard.current = true
       const cells = currentBoard.cells.map((cell, cellIndex) =>
         cellIndex === index ? { state: nextState } : cell,
       )
       const nextBoard: BoardSnapshot = { cells, size: currentBoard.size }
-      storeBoard(nextBoard, true)
       boardRef.current = nextBoard
       setBoard(nextBoard)
-      persist(nextBoard)
+      dispatch({ snapshot: nextBoard, type: 'edit' })
     },
-    [persist],
+    [dispatch],
   )
 
   const pressCell = useCallback(

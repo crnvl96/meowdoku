@@ -1,34 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 
-const DOUBLE_TAP_WINDOW_MS = 500
-const TOUCH_CLICK_SUPPRESSION_MS = 600
+import type { GestureEvent, GestureState, PointerPoint } from './gestureMachine'
+import { createGestureState, getPressedGesture, transitionGesture } from './gestureMachine'
+
 const CELL_SELECTOR = '[data-cell-index]'
-
-type PointerPoint = {
-  readonly x: number
-  readonly y: number
-}
-
-type CellGesture = {
-  readonly board: HTMLDivElement
-  readonly pointerId: number
-  readonly pointerType: string
-  readonly startCell: number
-  readonly visitedCells: Set<number>
-  lastPoint: PointerPoint
-  slid: boolean
-}
-
-type LastTouchTap = {
-  readonly at: number
-  readonly cell: number
-}
-
-type MouseSuppression = {
-  readonly cells: ReadonlyArray<number>
-  readonly until: number
-}
 
 export type BoardGestureHandlers = {
   readonly onClick: (event: ReactMouseEvent<HTMLDivElement>) => void
@@ -95,7 +71,8 @@ function sampleCellIndices(
 }
 
 function collectMovedCells(
-  gesture: CellGesture,
+  board: HTMLDivElement,
+  lastPoint: PointerPoint,
   event: PointerEvent,
   size: number,
 ): ReadonlyArray<number> {
@@ -108,18 +85,18 @@ function collectMovedCells(
   const finalPoint = { x: event.clientX, y: event.clientY }
   points.push(finalPoint)
 
-  const rect = gesture.board.getBoundingClientRect()
+  const rect = board.getBoundingClientRect()
   const canSample = canHitTestPoints() && rect.width > 0 && rect.height > 0
   const step = canSample ? Math.max(1, Math.min(rect.width, rect.height) / (size * 4)) : undefined
   const indices: Array<number> = []
-  let startPoint = gesture.lastPoint
+  let startPoint = lastPoint
   for (const point of points) {
     if (step !== undefined) {
-      indices.push(...sampleCellIndices(gesture.board, startPoint, point, step))
+      indices.push(...sampleCellIndices(board, startPoint, point, step))
     }
     startPoint = point
   }
-  const finalIndex = getCellIndexAtPoint(gesture.board, finalPoint, event.target)
+  const finalIndex = getCellIndexAtPoint(board, finalPoint, event.target)
   if (finalIndex !== undefined) {
     indices.push(finalIndex)
   }
@@ -131,78 +108,60 @@ export function useBoardGestures(
   onCellPress: (index: number) => void,
   onCellDoublePress: (index: number) => void,
 ): BoardGestureHandlers {
-  const activeGesture = useRef<CellGesture | undefined>(undefined)
-  const lastTouchTap = useRef<LastTouchTap | undefined>(undefined)
-  const mouseSuppression = useRef<MouseSuppression | undefined>(undefined)
+  const gestureState = useRef<GestureState>(createGestureState())
+  const gestureBoard = useRef<HTMLDivElement | undefined>(undefined)
+
+  const dispatch = useCallback(
+    (event: GestureEvent): void => {
+      const transition = transitionGesture(gestureState.current, event)
+      gestureState.current = transition.state
+      for (const action of transition.actions) {
+        if (action.type === 'pressCell') {
+          onCellPress(action.cell)
+        } else {
+          onCellDoublePress(action.cell)
+        }
+      }
+    },
+    [onCellDoublePress, onCellPress],
+  )
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent): void => {
-      const gesture = activeGesture.current
-      if (gesture === undefined || event.pointerId !== gesture.pointerId) {
+      const gesture = getPressedGesture(gestureState.current, event.pointerId)
+      if (gesture === undefined) {
         return
       }
       event.preventDefault()
-      const newlyVisitedCells: Array<number> = []
-      for (const index of collectMovedCells(gesture, event, size)) {
-        if (gesture.visitedCells.has(index)) {
-          continue
-        }
-        gesture.visitedCells.add(index)
-        newlyVisitedCells.push(index)
-        if (index !== gesture.startCell) {
-          gesture.slid = true
-          lastTouchTap.current = undefined
-        }
+      const board = gestureBoard.current
+      if (board === undefined) {
+        return
       }
-      gesture.lastPoint = { x: event.clientX, y: event.clientY }
-      for (const index of newlyVisitedCells) {
-        onCellPress(index)
-      }
+      dispatch({
+        cells: collectMovedCells(board, gesture.lastPoint, event, size),
+        point: { x: event.clientX, y: event.clientY },
+        pointerId: event.pointerId,
+        type: 'pointerMove',
+      })
     }
 
     const handlePointerEnd = (event: PointerEvent, cancelled: boolean): void => {
-      const gesture = activeGesture.current
-      if (gesture === undefined || event.pointerId !== gesture.pointerId) {
+      const gesture = getPressedGesture(gestureState.current, event.pointerId)
+      if (gesture === undefined) {
         return
       }
-      activeGesture.current = undefined
-      const now = Date.now()
+      const board = gestureBoard.current
       const releasedCell =
-        gesture.pointerType === 'touch'
-          ? getCellIndexAtPoint(gesture.board, { x: event.clientX, y: event.clientY }, event.target)
+        gesture.pointerType === 'touch' && board !== undefined
+          ? getCellIndexAtPoint(board, { x: event.clientX, y: event.clientY }, event.target)
           : undefined
-      if (gesture.pointerType === 'touch') {
-        const suppressedCells = [gesture.startCell]
-        if (releasedCell !== undefined && releasedCell !== gesture.startCell) {
-          suppressedCells.push(releasedCell)
-        }
-        mouseSuppression.current = {
-          cells: suppressedCells,
-          until: now + TOUCH_CLICK_SUPPRESSION_MS,
-        }
-      }
-      if (cancelled) {
-        lastTouchTap.current = undefined
-        return
-      }
-      if (gesture.pointerType !== 'touch') {
-        return
-      }
-      if (gesture.slid || releasedCell !== gesture.startCell) {
-        lastTouchTap.current = undefined
-        return
-      }
-      const previousTap = lastTouchTap.current
-      if (
-        previousTap !== undefined &&
-        previousTap.cell === gesture.startCell &&
-        now - previousTap.at <= DOUBLE_TAP_WINDOW_MS
-      ) {
-        lastTouchTap.current = undefined
-        onCellDoublePress(gesture.startCell)
-        return
-      }
-      lastTouchTap.current = { at: now, cell: gesture.startCell }
+      dispatch({
+        cancelled,
+        now: Date.now(),
+        pointerId: event.pointerId,
+        releasedCell,
+        type: 'pointerEnd',
+      })
     }
 
     const handlePointerUp = (event: PointerEvent): void => {
@@ -212,8 +171,7 @@ export function useBoardGestures(
       handlePointerEnd(event, true)
     }
     const handleBlur = (): void => {
-      activeGesture.current = undefined
-      lastTouchTap.current = undefined
+      dispatch({ type: 'blur' })
     }
     window.addEventListener('blur', handleBlur)
     window.addEventListener('pointercancel', handlePointerCancel)
@@ -225,54 +183,37 @@ export function useBoardGestures(
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', handlePointerUp)
     }
-  }, [onCellDoublePress, onCellPress, size])
+  }, [dispatch, size])
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!event.isPrimary || event.button !== 0) {
-      return
-    }
-    const board = event.currentTarget
-    const index = getCellIndex(event.target, board)
-    if (index === undefined) {
-      return
-    }
-    activeGesture.current = {
-      board,
-      lastPoint: { x: event.clientX, y: event.clientY },
+    gestureBoard.current = event.currentTarget
+    dispatch({
+      button: event.button,
+      cell: getCellIndex(event.target, event.currentTarget),
+      isPrimary: event.isPrimary,
+      point: { x: event.clientX, y: event.clientY },
       pointerId: event.pointerId,
       pointerType: event.pointerType,
-      slid: false,
-      startCell: index,
-      visitedCells: new Set([index]),
-    }
-    onCellPress(index)
-  }
-
-  const isMouseSuppressed = (index: number): boolean => {
-    const suppression = mouseSuppression.current
-    return (
-      suppression !== undefined &&
-      Date.now() < suppression.until &&
-      suppression.cells.includes(index)
-    )
+      type: 'pointerDown',
+    })
   }
 
   const handleClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
     // Pointer presses are handled on pointerdown; detail 0 identifies keyboard or programmatic activation.
-    if (event.detail !== 0) {
-      return
-    }
-    const index = getCellIndex(event.target, event.currentTarget)
-    if (index !== undefined && !isMouseSuppressed(index)) {
-      onCellPress(index)
-    }
+    dispatch({
+      cell: getCellIndex(event.target, event.currentTarget),
+      detail: event.detail,
+      now: Date.now(),
+      type: 'click',
+    })
   }
 
   const handleDoubleClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
-    const index = getCellIndex(event.target, event.currentTarget)
-    if (index !== undefined && !isMouseSuppressed(index)) {
-      onCellDoublePress(index)
-    }
+    dispatch({
+      cell: getCellIndex(event.target, event.currentTarget),
+      now: Date.now(),
+      type: 'doubleClick',
+    })
   }
 
   return {
