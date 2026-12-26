@@ -1,1 +1,19 @@
+# Local scratch files
 .scratch/
+
+# Package manager stores
+.pnpm-store/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.swp
+*.swo
+*~

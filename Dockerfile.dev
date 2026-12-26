@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+
+FROM golang:1.27.5-bookworm AS go
+
+FROM node:26.15.0-bookworm-slim
+
+COPY --from=go /usr/local/go /usr/local/go
+
+ENV GOROOT=/usr/local/go \
+    GOPATH=/go \
+    GOMODCACHE=/go/pkg/mod \
+    GOCACHE=/root/.cache/go-build \
+    GOTOOLCHAIN=local \
+    PATH=/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    MEOWDOKU_API_URL=http://127.0.0.1:8080 \
+    DATABASE_PATH=/data/meowdoku.db
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates git make \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install --global pnpm@12.31.0
+
+WORKDIR /workspace
+
+COPY api/go.mod api/go.sum /workspace/api/
+RUN cd /workspace/api && go mod download
+
+COPY . .
+COPY dev/entrypoint.sh /usr/local/bin/meowdoku-dev
+RUN chmod +x /usr/local/bin/meowdoku-dev \
+    && mkdir -p /data
+
+EXPOSE 5173 8080
+
+CMD ["/usr/local/bin/meowdoku-dev"]

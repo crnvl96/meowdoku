@@ -2,3 +2,12 @@ bin/
 data/
 *.db
 *.db-*
+*.test
+*.out
+*.prof
+*.pprof
+Makefile
+README.md
+.golangci.yml
+sqlc.yaml
+.gitignore
