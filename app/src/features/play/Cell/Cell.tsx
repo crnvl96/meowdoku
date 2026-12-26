@@ -6,7 +6,7 @@ import type { CellState } from '../../../game/cell'
 import styles from './Cell.module.css'
 
 const REGION_COLOR_COUNT = 12
-const DOUBLE_TAP_WINDOW_MS = 350
+const DOUBLE_TAP_WINDOW_MS = 500
 const TOUCH_CLICK_SUPPRESSION_MS = 600
 
 const stateAriaLabels: Record<CellState, string> = {

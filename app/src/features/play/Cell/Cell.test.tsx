@@ -101,12 +101,12 @@ describe('Cell', (): void => {
     expect(onPress).toHaveBeenCalledTimes(1)
     expect(onDoublePress).not.toHaveBeenCalled()
 
-    now.mockReturnValue(1500)
+    now.mockReturnValue(1600)
     fireEvent.pointerUp(cell, { isPrimary: true, pointerType: 'touch' })
     expect(onPress).toHaveBeenCalledTimes(2)
     expect(onDoublePress).not.toHaveBeenCalled()
 
-    now.mockReturnValue(1700)
+    now.mockReturnValue(2100)
     fireEvent.pointerUp(cell, { isPrimary: true, pointerType: 'touch' })
     expect(onPress).toHaveBeenCalledTimes(2)
     expect(onDoublePress).toHaveBeenCalledTimes(1)
