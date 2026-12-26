@@ -11,9 +11,7 @@ export type GameStatus = {
 
 export type GameFeedback = {
   readonly invalidCells: ReadonlySet<number>
-  readonly solved: boolean
   readonly status: GameStatus
-  readonly violations: ReadonlyArray<Violation>
 }
 
 const violationMessages: Record<RuleName, string> = {
@@ -63,8 +61,6 @@ export function getGameFeedback(board: BoardSnapshot, puzzle: Puzzle): GameFeedb
 
   return {
     invalidCells,
-    solved,
     status: createStatus(solved, violations, occupiedCount, puzzle.size),
-    violations,
   }
 }

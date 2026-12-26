@@ -26,22 +26,12 @@ type fakeBoardService struct {
 
 func newFakeBoardService(t *testing.T) *fakeBoardService {
 	t.Helper()
-	puzzle, err := game.NewPuzzle(
-		"1x1-starter",
-		1,
-		[]int{0},
-		game.DifficultyEasy,
-		[]game.Position{{Row: 0, Col: 0}},
-	)
-	if err != nil {
-		t.Fatalf("NewPuzzle() error = %v", err)
-	}
 	board, err := game.NewBoard(1, []game.Cell{game.NewCell()})
 	if err != nil {
 		t.Fatalf("NewBoard() error = %v", err)
 	}
 	return &fakeBoardService{
-		snapshot: play.Snapshot{Puzzle: puzzle, Board: board, Solved: false},
+		snapshot: play.Snapshot{Board: board, Solved: false},
 	}
 }
 

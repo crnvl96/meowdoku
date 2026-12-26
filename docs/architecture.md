@@ -1,161 +1,57 @@
-# App and server responsibilities
+# App and server architecture
 
-Meowdoku is a cozy single-player puzzle. Marking a cell, seeing that a placement breaks a rule, or noticing the puzzle is solved should feel immediate and should never wait on a network round trip. The app owns the game experience, including local puzzle definition or generation; the server validates snapshots and owns durable state.
-
-This document describes the boundary the app and server are meant to keep as features grow. The current build implements only part of it. See [local-first generation and sync](local-first-sync.md) for the snapshot-generation boundary and [the roadmap](../ROADMAP.md#open-questions-to-settle) for unresolved implementation choices.
+Meowdoku is a single-player logic puzzle. The app owns the play session and gives immediate local rule feedback. The server validates board snapshots for persistence and computes the stored `solved` status.
 
 ```mermaid
 flowchart LR
-    player([Player])
-
-    subgraph app["App — owns the game experience"]
-        direction TB
-        definition["Puzzle definition<br/>local generation or static setup"]
-        play["Play session<br/>taps, slices, board state"]
-        rules["Rules & validation<br/>moves, violations, solved, hints"]
-        local[("Offline state")]
-        save["Save scheduler<br/>coalesce gestures, retry"]
-        progress["Progress & telemetry<br/>best-effort reports"]
-
-        definition --> play
-        play -->|"move"| rules
-        rules -->|"instant feedback"| play
-        play <--> local
-        local --> save
-        play --> progress
-    end
-
-    subgraph server["Server — validates and persists"]
-        direction TB
-        gate["Snapshot gate<br/>validate puzzle, board, size"]
-        persistence["Board snapshots<br/>any board size"]
-        metadata["Progress & statistics<br/>completed levels, telemetry"]
-        verify["Authoritative checks<br/>valuable outcomes only"]
-        database[("SQLite")]
-
-        gate --> persistence
-        persistence --> database
-        metadata --> database
-        verify --> database
-    end
-
-    player --> play
-
-    save -->|"PUT snapshot<br/>puzzle + board"| gate
-    persistence -->|"saved snapshot"| local
-    progress -->|"events & stats"| metadata
-    verify -.->|"confirms at completion,<br/>not on every move"| persistence
-    rules -.->|"same rules,<br/>kept in agreement"| gate
+    player([Player]) --> app["App — React + TypeScript"]
+    app -->|"local rule feedback"| player
+    app -->|"GET / PUT /api/board"| api["API — Go"]
+    api --> db[("SQLite")]
 ```
 
-## The app
+## App
 
-The app is the player's game. It knows the rules and runs the play session:
+The app is responsible for the game experience:
 
-- **Owns the puzzle and board setup.** Defines or generates the puzzle locally — size, regions, difficulty, and solution for now — and creates the initial board, so play starts without a server request. It also accepts that the client can see the full puzzle definition. See [local-first generation and sync](local-first-sync.md).
-- **Runs the game.** Applies taps, clicks, and drag gestures, manages the board, and supports undo/redo and movement through a puzzle. Tapping cycles a cell through X → cat → clear; sliding toggles cells between X and clear.
-- **Evaluates the rules.** Decides which placements are valid, shows violations and hints while the player works, and recognizes when a puzzle is solved. Feedback is immediate and local.
-- **Keeps play responsive.** The game stays usable when the network is slow or unavailable. Saves happen in the background, and a failed save does not interrupt play.
-- **Decides when to save.** Changes are collected locally and persisted as snapshots when it makes sense — for example, once a gesture settles — instead of sending a request for every cell touched. See [save requests](save-requests.md).
-- **Reports progress.** Sends along what the player would expect to keep: the current board, completed levels, attempts, hints, timing, and other statistics. Reports are best-effort; the app can queue them while offline and retry later.
+- **Owns puzzle and board setup.** `createPuzzle(4)` builds the local 4×4 region map and `createBoard(4)` creates the initial unmarked board.
+- **Runs the play session.** Tapping a cell cycles it through `clear → X → cat → clear`.
+- **Evaluates rules locally.** `evaluateRules` and `isSolved` run on every board state and drive violation highlighting, status messages, and the solved state immediately.
+- **Renders feedback.** `Board`, `Cell`, and `GameStatus` display regions, marks, violations, and progress.
+- **Syncs through the API.** On mount the app requests the saved board with `GET /api/board`. Each cell press updates local state immediately and sends the full board snapshot with `PUT /api/board`. If loading or saving fails, play continues locally.
 
-## The server
+## Server
 
-The server is the memory of the game, not the referee of every move. It:
+The server owns durable state and validation:
 
-- **Validates and stores snapshots.** Receives puzzle definitions and boards generated by the app, checks them generically for any valid board size (puzzle structure, board structure, matching sizes), extracts metadata, and persists valid snapshots. It does not need to generate or seed the initial puzzle or board.
-- **Persists the current game.** Stores the latest board snapshot so the player can reload or resume later, tied to the right puzzle and player.
-- **Stores progress and statistics.** Keeps completed levels, telemetry, and other long-lived metadata, with server-side timestamps where they matter.
-- **Protects stored data.** Rejects malformed snapshots, mismatched puzzle sizes, oversized payloads, and stale writes from older sessions. A save may be untrusted, but it still has to be a coherent Meowdoku board.
-- **Verifies valuable outcomes when needed.** If completing a level later unlocks something or feeds a leaderboard, the server can confirm the result from the saved snapshot before recording it. That check happens when an outcome matters, not on every move.
+- **HTTP transport (`internal/httpapi`).** Serves `GET /healthz`, `GET /api/board`, and `PUT /api/board`; decodes requests, maps known errors to `400`/`500`, and writes JSON responses.
+- **Play use cases (`internal/play`).** Loads the current board, validates a submitted board's structure and matching puzzle size, persists it, and computes `solved` using the Go `RuleSet`.
+- **Domain (`internal/game`).** Defines `Cell`, `Board`, `Puzzle`, and the standard row/column/region/touching rules.
+- **Persistence (`internal/store`).** Seeds the `4x4-starter` puzzle and unmarked board in SQLite on startup, then loads and updates the singleton board row. Queries are generated with `sqlc`.
 
-The server should not:
-
-- sit between the player and rule feedback;
-- require a successful save before the player can continue;
-- be the only place that knows whether a move is legal or a board is solved.
-
-## Shared understanding
-
-Both sides share the same picture of what a board and puzzle look like, and of what the rules mean. The app is the primary place rules are evaluated for the player; the server's checks keep stored data coherent and, where necessary, confirm meaningful results.
-
-Because both sides can evaluate the same rules, they must stay in agreement: the app's answer is what the player sees, while the server's answer is what gets trusted for durable outcomes.
-
-Client-reported statistics are useful but not tamper-proof. For a cozy single-player puzzle, trusting the player's own progress is usually fine. The moment a result carries real value — unlocks, purchases, rankings — the server becomes the authority for that result, while the app keeps handling the moment-to-moment play experience.
-
-## In practice
-
-- A player marks, drags, or clears cells and sees the board react without waiting for the server.
-- Rule feedback, hints, and the solved celebration come from the app.
-- A completed gesture becomes a background sync of the latest snapshot, including its puzzle definition and board.
-- On load, the app can start from its own puzzle and local board; loading a saved snapshot from the server is optional for resume and never blocks play.
-- Progress, metadata, and statistics build on the saved snapshot; they never become a requirement for playing.
-
-## Touch gestures
-
-Every tap advances a cell one step in a fixed cycle: clear → X → cat → clear. A double tap is simply two taps in a row, so it moves a clear cell to X and then to a cat.
-
-Sliding is a different tool. Swiping a finger across the grid only moves cells between X and clear: a clear cell becomes X, and an X becomes clear. It never places a cat, and cells already holding a cat stay as they are.
-
-```mermaid
-stateDiagram-v2
-    direction LR
-
-    state "Clear" as Clear
-    state "X mark" as X
-    state "Cat" as Cat
-
-    [*] --> Clear
-    Clear --> X: tap 1
-    X --> Cat: tap 2
-    Cat --> Clear: tap 3
-    Clear --> X: slide
-    X --> Clear: slide
-    Cat --> Cat: slide (unchanged)
-```
-
-## Play session flow
-
-How playing a game moves between the player, the app, and the server:
+## Current data flow
 
 ```mermaid
 sequenceDiagram
     actor Player
     participant App
-    participant Server
+    participant API as Go API
     participant DB as SQLite
 
-    Note over App: Start from app-defined puzzle<br/>and a fresh local board
-    opt Optional resume from saved snapshot
-        App->>Server: Request saved snapshot
-        Server->>DB: Load saved snapshot
-        DB-->>Server: Puzzle and board
-        Server-->>App: Saved snapshot or not found
-        Note over App: Apply only if no local edits yet
-    end
-    Note over App: If the server is unreachable,<br/>keep playing locally
+    App->>API: GET /api/board
+    API->>DB: Load current puzzle + board
+    DB-->>API: Stored snapshot
+    API-->>App: size, cells, solved
 
     loop While playing
-        Player->>App: Tap, slide through, or clear cells
-        App->>App: Update local board immediately
+        Player->>App: Tap a cell
+        App->>App: Update local board
         App->>App: Evaluate rules locally
-        App-->>Player: Feedback, hints, solved state
+        App-->>Player: Immediate violation/solved feedback
+        App->>API: PUT /api/board (full snapshot)
+        API->>API: Validate board and size match
+        API->>DB: Save cells
+        API->>API: Compute solved with RuleSet
+        API-->>App: Saved board + solved flag
     end
-
-    App->>App: Coalesce the gesture into one snapshot
-    App-)Server: Send puzzle + board snapshot in background
-    Server->>Server: Validate puzzle, board, and size match
-    Server->>Server: Extract metadata (violations, solved)
-    Server->>DB: Persist puzzle and board snapshot
-    Server--)App: Confirm save or report failure
-    Note over App: On failure, keep playing<br/>and retry later
-
-    opt Valuable outcome: unlock, ranking, or purchase
-        App-)Server: Report completion
-        Server->>Server: Verify result from saved snapshot
-        Server->>DB: Store verified progress and statistics
-    end
-
-    App-)Server: Send progress and telemetry events
-    Server->>DB: Store metadata and statistics
 ```

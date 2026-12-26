@@ -22,9 +22,8 @@ type BoardStore interface {
 	SaveBoard(ctx context.Context, board game.Board) error
 }
 
-// Snapshot is the current puzzle and board with its evaluated solved status.
+// Snapshot is the current board with its evaluated solved status.
 type Snapshot struct {
-	Puzzle game.Puzzle
 	Board  game.Board
 	Solved bool
 }
@@ -70,7 +69,6 @@ func (s *Service) SaveBoard(ctx context.Context, size int, cells []game.Cell) (S
 
 func (s *Service) newSnapshot(puzzle game.Puzzle, board game.Board) Snapshot {
 	return Snapshot{
-		Puzzle: puzzle,
 		Board:  board,
 		Solved: s.rules.IsSolved(board, puzzle),
 	}

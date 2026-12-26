@@ -47,18 +47,6 @@ func TestOpenSQLiteSeedsStarterPuzzleAndBoard(t *testing.T) {
 	if !slices.Equal(puzzle.Regions, wantRegions) {
 		t.Fatalf("puzzle.Regions = %v, want %v", puzzle.Regions, wantRegions)
 	}
-	if puzzle.Difficulty != game.DifficultyEasy {
-		t.Fatalf("puzzle.Difficulty = %q, want %q", puzzle.Difficulty, game.DifficultyEasy)
-	}
-	wantSolution := []game.Position{
-		{Row: 0, Col: 1},
-		{Row: 1, Col: 3},
-		{Row: 2, Col: 0},
-		{Row: 3, Col: 2},
-	}
-	if !slices.Equal(puzzle.Solution, wantSolution) {
-		t.Fatalf("puzzle.Solution = %v, want %v", puzzle.Solution, wantSolution)
-	}
 	if board.Size != 4 || len(board.Cells) != 16 {
 		t.Fatalf("board = %+v, want size 4 with 16 cells", board)
 	}
@@ -121,8 +109,8 @@ func TestOpenSQLiteReplacesBoardFromDifferentPuzzle(t *testing.T) {
 		t.Fatalf("OpenSQLite() error = %v", err)
 	}
 	_, err = store.db.ExecContext(t.Context(), `
-INSERT INTO puzzles (id, size, regions, difficulty, solution)
-VALUES ('old-starter', 1, '[0]', 'easy', '[{"row":0,"col":0}]')`)
+INSERT INTO puzzles (id, size, regions)
+VALUES ('old-starter', 1, '[0]')`)
 	if err != nil {
 		t.Fatalf("insert old puzzle error = %v", err)
 	}
@@ -164,19 +152,6 @@ func TestSaveBoardRejectsInvalidBoard(t *testing.T) {
 			name:  "invalid size",
 			board: game.Board{Size: 0},
 			want:  game.ErrInvalidBoardSize,
-		},
-		{
-			name: "size mismatch",
-			board: game.Board{
-				Size: 2,
-				Cells: []game.Cell{
-					game.NewCell(),
-					game.NewCell(),
-					game.NewCell(),
-					game.NewCell(),
-				},
-			},
-			want: ErrBoardSizeMismatch,
 		},
 		{
 			name:  "invalid cell state",

@@ -19,13 +19,7 @@ type fakeBoardStore struct {
 
 func newFakeBoardStore(t *testing.T) *fakeBoardStore {
 	t.Helper()
-	puzzle, err := game.NewPuzzle(
-		"1x1-starter",
-		1,
-		[]int{0},
-		game.DifficultyEasy,
-		[]game.Position{{Row: 0, Col: 0}},
-	)
+	puzzle, err := game.NewPuzzle("1x1-starter", 1, []int{0})
 	if err != nil {
 		t.Fatalf("NewPuzzle() error = %v", err)
 	}
@@ -64,8 +58,8 @@ func TestCurrentBoardEvaluatesSolvedStatus(t *testing.T) {
 	if snapshot.Solved {
 		t.Fatal("Solved = true, want false for unmarked board")
 	}
-	if snapshot.Puzzle.ID != "1x1-starter" || snapshot.Board.Size != 1 {
-		t.Fatalf("snapshot = %+v, want started puzzle", snapshot)
+	if snapshot.Board.Size != 1 {
+		t.Fatalf("snapshot = %+v, want size 1 board", snapshot)
 	}
 
 	store.board, err = game.NewBoard(1, []game.Cell{{State: game.StateOccupied}})

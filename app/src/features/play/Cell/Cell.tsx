@@ -14,10 +14,10 @@ const stateAriaLabels: Record<CellState, string> = {
 
 export type CellProps = {
   readonly state: CellState
-  readonly label?: string
-  readonly region?: number | undefined
-  readonly invalid?: boolean
-  readonly onPress?: () => void
+  readonly label: string
+  readonly region: number
+  readonly invalid: boolean
+  readonly onPress: () => void
 }
 
 function Mark({ state }: { readonly state: CellState }): ReactElement | null {
@@ -34,48 +34,25 @@ function Mark({ state }: { readonly state: CellState }): ReactElement | null {
   return null
 }
 
-export function Cell({ invalid = false, label, onPress, region, state }: CellProps): ReactElement {
-  const baseAriaLabel =
-    label === undefined
-      ? stateAriaLabels[state]
-      : `${label}: ${stateAriaLabels[state].toLowerCase()}`
+export function Cell({ invalid, label, onPress, region, state }: CellProps): ReactElement {
+  const baseAriaLabel = `${label}: ${stateAriaLabels[state].toLowerCase()}`
   const ariaLabel = invalid ? `${baseAriaLabel}, breaks a rule` : baseAriaLabel
-  const style =
-    region === undefined
-      ? undefined
-      : ({
-          '--cell-region-color': `var(--color-region-${String(region % REGION_COLOR_COUNT)})`,
-        } as CSSProperties)
-  const dataRegion = region === undefined ? undefined : String(region)
-
-  if (onPress !== undefined) {
-    return (
-      <button
-        aria-label={ariaLabel}
-        className={styles['cell']}
-        data-invalid={String(invalid)}
-        data-region={dataRegion}
-        data-state={state}
-        onClick={onPress}
-        style={style}
-        type="button"
-      >
-        <Mark state={state} />
-      </button>
-    )
-  }
+  const style = {
+    '--cell-region-color': `var(--color-region-${String(region % REGION_COLOR_COUNT)})`,
+  } as CSSProperties
 
   return (
-    <div
+    <button
       aria-label={ariaLabel}
       className={styles['cell']}
       data-invalid={String(invalid)}
-      data-region={dataRegion}
+      data-region={String(region)}
       data-state={state}
-      role="img"
+      onClick={onPress}
       style={style}
+      type="button"
     >
       <Mark state={state} />
-    </div>
+    </button>
   )
 }

@@ -11,7 +11,7 @@ Go HTTP backend for Meowdoku.
 ## Package layout
 
 - `cmd/api` — entry point and dependency wiring (`store -> play -> httpapi`)
-- `internal/game` — pure domain model, puzzle validation, and rule evaluation
+- `internal/game` — pure domain model, puzzle definition validation, and rule evaluation
 - `internal/play` — gameplay use cases: current board snapshot, board validation, size checks, and solved evaluation; defines the store interface it consumes
 - `internal/httpapi` — HTTP transport: request decoding, status mapping, JSON responses
 - `internal/store` — SQLite persistence adapter, schema migrations, seeding, and sqlc queries

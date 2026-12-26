@@ -6,7 +6,6 @@ import type { Board, BoardCell, BoardSnapshot } from './api/board'
 import { loadBoard, saveBoard } from './api/board'
 import App from './App'
 import type { CellState } from './game/cell'
-import { createPuzzle } from './game/factory'
 
 vi.mock('./api/board', () => ({
   loadBoard: vi.fn(),
@@ -208,9 +207,13 @@ describe('App', (): void => {
   })
 
   it('shows solved feedback for the puzzle solution', async (): Promise<void> => {
-    const puzzle = createPuzzle(4)
     loadBoardMock.mockResolvedValue({
-      ...snapshotWithCats(puzzle.solution.map((position) => [position.row, position.col])),
+      ...snapshotWithCats([
+        [0, 1],
+        [1, 3],
+        [2, 0],
+        [3, 2],
+      ]),
       solved: true,
     })
 

@@ -22,7 +22,6 @@ type Violation struct {
 
 // Rule is a single pure constraint evaluated against a board and puzzle.
 type Rule interface {
-	Name() RuleName
 	Evaluate(board Board, puzzle Puzzle) []Violation
 }
 
@@ -109,10 +108,6 @@ func pairViolations(
 
 type rowRule struct{}
 
-func (rowRule) Name() RuleName {
-	return RuleRow
-}
-
 func (rowRule) Evaluate(board Board, _ Puzzle) []Violation {
 	return pairViolations(board, RuleRow, func(first, second Position) bool {
 		return first.Row == second.Row
@@ -121,10 +116,6 @@ func (rowRule) Evaluate(board Board, _ Puzzle) []Violation {
 
 type columnRule struct{}
 
-func (columnRule) Name() RuleName {
-	return RuleColumn
-}
-
 func (columnRule) Evaluate(board Board, _ Puzzle) []Violation {
 	return pairViolations(board, RuleColumn, func(first, second Position) bool {
 		return first.Col == second.Col
@@ -132,10 +123,6 @@ func (columnRule) Evaluate(board Board, _ Puzzle) []Violation {
 }
 
 type regionRule struct{}
-
-func (regionRule) Name() RuleName {
-	return RuleRegion
-}
 
 func (regionRule) Evaluate(board Board, puzzle Puzzle) []Violation {
 	return pairViolations(board, RuleRegion, func(first, second Position) bool {
@@ -147,12 +134,15 @@ func (regionRule) Evaluate(board Board, puzzle Puzzle) []Violation {
 
 type touchingRule struct{}
 
-func (touchingRule) Name() RuleName {
-	return RuleTouching
-}
-
 func (touchingRule) Evaluate(board Board, _ Puzzle) []Violation {
 	return pairViolations(board, RuleTouching, func(first, second Position) bool {
 		return absInt(first.Row-second.Row) <= 1 && absInt(first.Col-second.Col) <= 1
 	})
+}
+
+func absInt(value int) int {
+	if value < 0 {
+		return -value
+	}
+	return value
 }

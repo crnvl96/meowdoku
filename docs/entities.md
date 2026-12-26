@@ -1,6 +1,6 @@
 # Entities
 
-This document gives a high-level view of the Meowdoku domain model and how the pieces relate. The Go implementation lives in [`api/internal/game`](../api/internal/game).
+This document gives a high-level view of the Meowdoku domain model and how the pieces relate. The Go implementation lives in [`api/internal/game`](../api/internal/game); the TypeScript domain mirrors what the frontend needs in [`app/src/game`](../app/src/game).
 
 ## Overview
 
@@ -24,8 +24,6 @@ The board:
 - preserves cell order and positions
 - is the unit persisted in SQLite and sent through `GET/PUT /api/board`
 
-In the current MVP there is one seeded `4×4` board. Over time the board can also carry session metadata such as an ID, puzzle reference, elapsed time, status, and sync revision.
-
 ### Puzzle
 
 A `Puzzle` is the immutable definition of a Meowdoku challenge. It describes:
@@ -33,8 +31,6 @@ A `Puzzle` is the immutable definition of a Meowdoku challenge. It describes:
 - `id` — stable identifier
 - `size` — grid side length `N`
 - `regions` — `N²` region IDs in row-major order
-- `difficulty` — `easy`, `medium`, or `hard`
-- `solution` — the `N` valid cat positions that solve the puzzle
 
 The puzzle supplies the facts that rules need (size and region map) without knowing anything about the mutable player board. The initial seeded puzzle is `4x4-starter`.
 
@@ -47,13 +43,13 @@ A `RuleSet` is a pure rule evaluator, separate from both `Board` and `Puzzle`. I
 - one cat per region
 - no two cats touching, including diagonally
 
-It returns `Violation` values describing broken constraints and can determine whether a board is solved. The standard rules are used by the server's play service to validate saved puzzle solutions and to compute the `solved` flag returned by the board API.
+It returns `Violation` values describing broken constraints and can determine whether a board is solved. The standard rules are used by the app for local feedback and by the server's play service to compute the `solved` flag returned by the board API.
 
 ### Supporting value objects
 
-- **Position** — `{ row, col }` coordinates used by puzzle solutions and rule violations.
+- **Position** — `{ row, col }` coordinates used by rule violations.
 - **Violation** — a broken rule plus the pair of offending positions.
-- **CellState / Difficulty** — small value enums with validation.
+- **CellState** — small value enum with validation.
 
 ## Entity relationships
 
@@ -71,8 +67,6 @@ erDiagram
         string id PK
         int size
         int[] regions
-        string difficulty
-        Position[] solution
     }
 
     BOARD {
@@ -88,10 +82,6 @@ erDiagram
         Rule[] rules
     }
 
-    RULE {
-        RuleName name
-    }
-
     VIOLATION {
         RuleName rule
         Position[] cells
@@ -100,9 +90,9 @@ erDiagram
 
 ## Persistence
 
-SQLite currently stores the model as two tables:
+SQLite stores the model as two tables:
 
-- `puzzles` — serialized puzzle definitions (`regions` and `solution` as JSON)
+- `puzzles` — puzzle definitions (`id`, `size`, and `regions` as JSON)
 - `boards` — a singleton board row (`id = 1`) referencing its puzzle, with `cells` serialized as JSON and a `revision` counter
 
-The `Board` aggregate is always saved and loaded as a whole snapshot alongside its `Puzzle`; cells are never persisted as independent rows. The shape is ready to grow to multiple boards per puzzle later.
+The `Board` is always saved and loaded as a whole snapshot alongside its `Puzzle`; cells are never persisted as independent rows.

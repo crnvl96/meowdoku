@@ -21,17 +21,6 @@ func boardWithCats(t *testing.T, size int, cats ...Position) Board {
 	return board
 }
 
-func TestStandardRulesNames(t *testing.T) {
-	names := make([]RuleName, 0)
-	for _, rule := range StandardRules() {
-		names = append(names, rule.Name())
-	}
-	want := []RuleName{RuleRow, RuleColumn, RuleRegion, RuleTouching}
-	if !slices.Equal(names, want) {
-		t.Fatalf("rule names = %v, want %v", names, want)
-	}
-}
-
 func TestRuleSetEvaluateNoViolationsOnEmptyBoard(t *testing.T) {
 	puzzle := sizeFourPuzzle()
 	board := boardWithCats(t, puzzle.Size)
@@ -102,14 +91,20 @@ func TestRuleSetEvaluateViolations(t *testing.T) {
 func TestRuleSetIsSolved(t *testing.T) {
 	puzzle := sizeFourPuzzle()
 	rules := StandardRules()
+	solution := []Position{
+		{Row: 0, Col: 1},
+		{Row: 1, Col: 3},
+		{Row: 2, Col: 0},
+		{Row: 3, Col: 2},
+	}
 
 	if rules.IsSolved(boardWithCats(t, puzzle.Size), puzzle) {
 		t.Fatal("empty board reported solved")
 	}
-	if rules.IsSolved(boardWithCats(t, puzzle.Size, puzzle.Solution[:3]...), puzzle) {
+	if rules.IsSolved(boardWithCats(t, puzzle.Size, solution[:3]...), puzzle) {
 		t.Fatal("partial board reported solved")
 	}
-	if !rules.IsSolved(boardWithCats(t, puzzle.Size, puzzle.Solution...), puzzle) {
+	if !rules.IsSolved(boardWithCats(t, puzzle.Size, solution...), puzzle) {
 		t.Fatal("valid complete board not reported solved")
 	}
 	if rules.IsSolved(boardWithCats(t, puzzle.Size,

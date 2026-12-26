@@ -21,13 +21,6 @@ func (s *SQLite) seed(ctx context.Context) error {
 			2, 2, 3, 3,
 			2, 2, 3, 3,
 		},
-		game.DifficultyEasy,
-		[]game.Position{
-			{Row: 0, Col: 1},
-			{Row: 1, Col: 3},
-			{Row: 2, Col: 0},
-			{Row: 3, Col: 2},
-		},
 	)
 	if err != nil {
 		return fmt.Errorf("create starter puzzle: %w", err)
@@ -45,10 +38,6 @@ func (s *SQLite) seed(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("encode starter regions: %w", err)
 	}
-	solutionJSON, err := json.Marshal(puzzle.Solution)
-	if err != nil {
-		return fmt.Errorf("encode starter solution: %w", err)
-	}
 	cellsJSON, err := json.Marshal(board.Cells)
 	if err != nil {
 		return fmt.Errorf("encode starter cells: %w", err)
@@ -64,11 +53,9 @@ func (s *SQLite) seed(ctx context.Context) error {
 	queries := s.queries.WithTx(tx)
 
 	if err := queries.InsertPuzzleIfMissing(ctx, db.InsertPuzzleIfMissingParams{
-		ID:         puzzle.ID,
-		Size:       int64(puzzle.Size),
-		Regions:    string(regionsJSON),
-		Difficulty: string(puzzle.Difficulty),
-		Solution:   string(solutionJSON),
+		ID:      puzzle.ID,
+		Size:    int64(puzzle.Size),
+		Regions: string(regionsJSON),
 	}); err != nil {
 		return fmt.Errorf("seed puzzle: %w", err)
 	}

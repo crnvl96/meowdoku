@@ -11,19 +11,17 @@ import (
 )
 
 const getCurrentBoard = `-- name: GetCurrentBoard :one
-SELECT p.id, p.size, p.regions, p.difficulty, p.solution, b.cells
+SELECT p.id, p.size, p.regions, b.cells
 FROM boards b
 JOIN puzzles p ON p.id = b.puzzle_id
 WHERE b.id = 1
 `
 
 type GetCurrentBoardRow struct {
-	ID         string
-	Size       int64
-	Regions    string
-	Difficulty string
-	Solution   string
-	Cells      string
+	ID      string
+	Size    int64
+	Regions string
+	Cells   string
 }
 
 func (q *Queries) GetCurrentBoard(ctx context.Context) (GetCurrentBoardRow, error) {
@@ -33,25 +31,9 @@ func (q *Queries) GetCurrentBoard(ctx context.Context) (GetCurrentBoardRow, erro
 		&i.ID,
 		&i.Size,
 		&i.Regions,
-		&i.Difficulty,
-		&i.Solution,
 		&i.Cells,
 	)
 	return i, err
-}
-
-const getCurrentPuzzleSize = `-- name: GetCurrentPuzzleSize :one
-SELECT p.size
-FROM boards b
-JOIN puzzles p ON p.id = b.puzzle_id
-WHERE b.id = 1
-`
-
-func (q *Queries) GetCurrentPuzzleSize(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, getCurrentPuzzleSize)
-	var size int64
-	err := row.Scan(&size)
-	return size, err
 }
 
 const insertBoardIfMissing = `-- name: InsertBoardIfMissing :exec
@@ -70,26 +52,18 @@ func (q *Queries) InsertBoardIfMissing(ctx context.Context, arg InsertBoardIfMis
 }
 
 const insertPuzzleIfMissing = `-- name: InsertPuzzleIfMissing :exec
-INSERT OR IGNORE INTO puzzles (id, size, regions, difficulty, solution)
-VALUES (?, ?, ?, ?, ?)
+INSERT OR IGNORE INTO puzzles (id, size, regions)
+VALUES (?, ?, ?)
 `
 
 type InsertPuzzleIfMissingParams struct {
-	ID         string
-	Size       int64
-	Regions    string
-	Difficulty string
-	Solution   string
+	ID      string
+	Size    int64
+	Regions string
 }
 
 func (q *Queries) InsertPuzzleIfMissing(ctx context.Context, arg InsertPuzzleIfMissingParams) error {
-	_, err := q.db.ExecContext(ctx, insertPuzzleIfMissing,
-		arg.ID,
-		arg.Size,
-		arg.Regions,
-		arg.Difficulty,
-		arg.Solution,
-	)
+	_, err := q.db.ExecContext(ctx, insertPuzzleIfMissing, arg.ID, arg.Size, arg.Regions)
 	return err
 }
 

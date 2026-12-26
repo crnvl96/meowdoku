@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BoardSnapshot, Puzzle } from '../../game/factory'
+import type { BoardSnapshot } from '../../game/factory'
 import { createBoard, createPuzzle } from '../../game/factory'
 import { getGameFeedback } from './gameFeedback'
 
@@ -20,8 +20,6 @@ function boardWithCats(
 describe('getGameFeedback', (): void => {
   it('reports progress on an empty or partial board', (): void => {
     const empty = getGameFeedback(createBoard(size), puzzle)
-    expect(empty.solved).toBe(false)
-    expect(empty.violations).toEqual([])
     expect([...empty.invalidCells]).toEqual([])
     expect(empty.status).toEqual({ kind: 'playing', message: '0 of 4 cats placed.' })
 
@@ -53,10 +51,10 @@ describe('getGameFeedback', (): void => {
       ]),
       invalid: [0, 10],
       message: 'Each colored region can hold only one cat.',
-      puzzle: {
+      customPuzzle: {
         ...puzzle,
         regions: [0, 1, 1, 1, 1, 2, 2, 2, 1, 2, 0, 2, 3, 3, 3, 3],
-      } satisfies Puzzle,
+      },
     },
     {
       board: boardWithCats([
@@ -68,10 +66,9 @@ describe('getGameFeedback', (): void => {
     },
   ])(
     'reports the violated rule and marks offending cats',
-    ({ board, invalid, message, puzzle: activePuzzle = puzzle }): void => {
-      const feedback = getGameFeedback(board, activePuzzle)
+    ({ board, customPuzzle, invalid, message }): void => {
+      const feedback = getGameFeedback(board, customPuzzle ?? puzzle)
 
-      expect(feedback.solved).toBe(false)
       expect([...feedback.invalidCells]).toEqual(invalid)
       expect(feedback.status).toEqual({ kind: 'violation', message })
     },
@@ -94,12 +91,15 @@ describe('getGameFeedback', (): void => {
 
   it('recognizes a solved board', (): void => {
     const feedback = getGameFeedback(
-      boardWithCats(puzzle.solution.map((position) => [position.row, position.col])),
+      boardWithCats([
+        [0, 1],
+        [1, 3],
+        [2, 0],
+        [3, 2],
+      ]),
       puzzle,
     )
 
-    expect(feedback.solved).toBe(true)
-    expect(feedback.violations).toEqual([])
     expect([...feedback.invalidCells]).toEqual([])
     expect(feedback.status).toEqual({
       kind: 'solved',

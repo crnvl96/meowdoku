@@ -4,53 +4,53 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Cell } from './Cell'
 
+const baseProps = {
+  invalid: false,
+  label: 'Row 1, column 1',
+  onPress: vi.fn(),
+  region: 0,
+  state: 'unmarked' as const,
+}
+
 describe('Cell', (): void => {
   it('renders an unmarked cell with no mark', (): void => {
-    render(<Cell state="unmarked" />)
+    render(<Cell {...baseProps} />)
 
-    const cell = screen.getByRole('img', { name: 'Unmarked cell' })
+    const cell = screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })
     expect(cell).toHaveAttribute('data-state', 'unmarked')
     expect(cell).toBeEmptyDOMElement()
   })
 
   it('renders a circle for a cat in an occupied cell', (): void => {
-    render(<Cell state="occupied" />)
+    render(<Cell {...baseProps} state="occupied" />)
 
-    const cell = screen.getByRole('img', { name: 'Cell with a cat' })
+    const cell = screen.getByRole('button', { name: 'Row 1, column 1: cell with a cat' })
     expect(cell).toHaveAttribute('data-state', 'occupied')
     expect(cell.firstElementChild).toBeInTheDocument()
     expect(cell).not.toHaveTextContent(/\S/)
   })
 
   it('renders an X for an excluded cell', (): void => {
-    render(<Cell state="excluded" />)
+    render(<Cell {...baseProps} state="excluded" />)
 
-    const cell = screen.getByRole('img', { name: 'Excluded cell' })
+    const cell = screen.getByRole('button', { name: 'Row 1, column 1: excluded cell' })
     expect(cell).toHaveAttribute('data-state', 'excluded')
     expect(cell).toHaveTextContent('X')
   })
 
-  it('includes a position label when provided', (): void => {
-    render(<Cell label="Row 1, column 2" state="occupied" />)
-
-    expect(
-      screen.getByRole('img', { name: 'Row 1, column 2: cell with a cat' }),
-    ).toBeInTheDocument()
-  })
-
-  it('acts as a button when pressable', async (): Promise<void> => {
+  it('calls onPress when pressed', async (): Promise<void> => {
     const user = userEvent.setup()
     const onPress = vi.fn()
-    render(<Cell onPress={onPress} state="unmarked" />)
+    render(<Cell {...baseProps} onPress={onPress} />)
 
-    await user.click(screen.getByRole('button', { name: 'Unmarked cell' }))
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }))
     expect(onPress).toHaveBeenCalledTimes(1)
   })
 
   it('applies region colors and marks invalid placements', (): void => {
-    render(<Cell invalid label="Row 1, column 1" region={3} state="occupied" />)
+    render(<Cell {...baseProps} invalid region={3} state="occupied" />)
 
-    const cell = screen.getByRole('img', {
+    const cell = screen.getByRole('button', {
       name: 'Row 1, column 1: cell with a cat, breaks a rule',
     })
     expect(cell).toHaveAttribute('data-invalid', 'true')

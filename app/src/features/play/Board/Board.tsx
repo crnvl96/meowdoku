@@ -32,7 +32,7 @@ export function Board({ board, invalidCells, onCellPress, regions }: BoardProps)
             onPress={() => {
               onCellPress(index)
             }}
-            region={regions[index]}
+            region={regions[index] as number}
             state={cell.state}
           />
         )

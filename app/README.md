@@ -51,7 +51,7 @@ Additional targets:
 ## Source layout
 
 - `src/api/` — typed HTTP client for board snapshots.
-- `src/game/` — pure game domain: cells, puzzle factory, rules, validation.
+- `src/game/` — pure game domain: cells, puzzle factory, rules.
 - `src/features/play/` — gameplay feature:
   - `PlayScreen.tsx` — feature container composing the board and status.
   - `useGameSession.ts` — stateful session hook for puzzle setup, loading, saving, and cell presses.

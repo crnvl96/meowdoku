@@ -3,14 +3,10 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/crnvl96/meowdoku/api/internal/game"
 )
-
-// ErrBoardSizeMismatch reports a board whose size does not match the current puzzle.
-var ErrBoardSizeMismatch = errors.New("board size does not match current puzzle")
 
 // LoadBoard loads the current puzzle and its saved board.
 func (s *SQLite) LoadBoard(ctx context.Context) (game.Puzzle, game.Board, error) {
@@ -23,22 +19,12 @@ func (s *SQLite) LoadBoard(ctx context.Context) (game.Puzzle, game.Board, error)
 	if err := json.Unmarshal([]byte(row.Regions), &regions); err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode regions: %w", err)
 	}
-	var solution []game.Position
-	if err := json.Unmarshal([]byte(row.Solution), &solution); err != nil {
-		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode solution: %w", err)
-	}
 	var cells []game.Cell
 	if err := json.Unmarshal([]byte(row.Cells), &cells); err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode cells: %w", err)
 	}
 
-	puzzle, err := game.NewPuzzle(
-		row.ID,
-		int(row.Size),
-		regions,
-		game.Difficulty(row.Difficulty),
-		solution,
-	)
+	puzzle, err := game.NewPuzzle(row.ID, int(row.Size), regions)
 	if err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("validate stored puzzle: %w", err)
 	}
@@ -68,14 +54,6 @@ func (s *SQLite) SaveBoard(ctx context.Context, board game.Board) error {
 		_ = tx.Rollback()
 	}()
 	queries := s.queries.WithTx(tx)
-
-	puzzleSize, err := queries.GetCurrentPuzzleSize(ctx)
-	if err != nil {
-		return fmt.Errorf("load current puzzle size: %w", err)
-	}
-	if validated.Size != int(puzzleSize) {
-		return fmt.Errorf("%w: got %d, want %d", ErrBoardSizeMismatch, validated.Size, puzzleSize)
-	}
 
 	result, err := queries.UpdateCurrentBoardCells(ctx, string(cellsJSON))
 	if err != nil {

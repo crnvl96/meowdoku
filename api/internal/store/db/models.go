@@ -12,9 +12,7 @@ type Board struct {
 }
 
 type Puzzle struct {
-	ID         string
-	Size       int64
-	Regions    string
-	Difficulty string
-	Solution   string
+	ID      string
+	Size    int64
+	Regions string
 }

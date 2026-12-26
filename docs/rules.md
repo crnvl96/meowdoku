@@ -25,7 +25,6 @@ X marks are there to help you think; you can place them freely and clear them ag
 
 ## Controls
 
-- **Tap** a cell to advance it through the fixed cycle: **clear → X → cat → clear**. The first tap marks an X, the second places a cat, and the third clears the cell. A double tap is simply two taps in a row, so it changes a clear cell to X and then to a cat.
-- **Slide** your finger across the board to mark cells between clear and X only: a clear cell becomes X, and an X becomes clear. Sliding never places a cat, and cells that already hold a cat stay as they are.
+- **Tap** a cell to advance it through the fixed cycle: **clear → X → cat → clear**. The first tap marks an X, the second places a cat, and the third clears the cell.
 
-To place a cat from clear, tap the cell twice. To clear a cell again, keep tapping until it is clear, or slide across it while it shows an X.
+To place a cat from clear, tap the cell twice. To clear a cell again, tap it once more.
