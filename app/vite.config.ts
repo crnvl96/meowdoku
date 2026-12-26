@@ -3,8 +3,20 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+const apiTarget = process.env['MEOWDOKU_API_URL'] ?? 'http://127.0.0.1:8080'
+
 export default defineConfig({
   plugins: [react()],
+  preview: {
+    proxy: {
+      '/api': apiTarget,
+    },
+  },
+  server: {
+    proxy: {
+      '/api': apiTarget,
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',

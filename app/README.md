@@ -4,15 +4,24 @@ React + TypeScript frontend for Meowdoku, built with Vite and managed with pnpm.
 
 ## Requirements
 
-- Node and pnpm pinned in `.mise.toml` at the repository root (`mise install`)
+- Node, pnpm, and Go pinned in `.mise.toml` at the repository root (`mise install`); Go is needed for the API and E2E harness
 - Chrome for E2E tests: system Chrome, or run `pnpm exec agent-browser install`
 
 ## Development
 
+Start the API from the repository root, then the frontend:
+
 ```sh
+make -C api run
+```
+
+```sh
+cd app
 pnpm install
 pnpm dev
 ```
+
+Vite proxies `/api` to `http://127.0.0.1:8080`; override the target with `MEOWDOKU_API_URL` if needed. The API stores the current board in SQLite.
 
 ## Verification
 
@@ -33,7 +42,7 @@ Additional targets:
 
 - `make test` / `make test-watch` — unit and component tests
 - `make test-coverage` — unit and component tests with coverage thresholds
-- `make e2e` — builds and runs the `agent-browser` verification harness against the production build (rendering, accessibility tree, page errors, and baked-in axe-core accessibility audit)
+- `make e2e` — builds and runs the Go API with a temporary SQLite database, serves the production build, and drives `agent-browser` through game state persistence and reload checks plus its axe-core accessibility audit
 - `make fix` — applies `oxfmt` then `oxlint --fix`
 - `make fmt` / `make fmt-check` / `make lint` / `make typecheck` / `make build` — individual checks
 - `make audit` — `pnpm audit --audit-level high` against the live advisory database; advisory and not part of the deterministic `check` gate

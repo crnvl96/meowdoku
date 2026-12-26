@@ -11,36 +11,47 @@ import (
 	"time"
 
 	"github.com/crnvl96/meowdoku/api/internal/httpapi"
+	"github.com/crnvl96/meowdoku/api/internal/store"
 )
 
 const (
-	defaultPort     = "8080"
-	shutdownTimeout = 10 * time.Second
+	defaultPort         = "8080"
+	defaultDatabasePath = "data/meowdoku.db"
+	shutdownTimeout     = 10 * time.Second
 )
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = defaultPort
+	port := envOrDefault("PORT", defaultPort)
+	databasePath := envOrDefault("DATABASE_PATH", defaultDatabasePath)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	boardStore, err := store.OpenSQLite(ctx, databasePath)
+	if err != nil {
+		logger.Error("open database failed", "err", err)
+		os.Exit(1)
 	}
+	defer func() {
+		if err := boardStore.Close(); err != nil {
+			logger.Error("close database failed", "err", err)
+		}
+	}()
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           httpapi.NewHandler(),
+		Handler:           httpapi.NewHandler(boardStore),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	serverErr := make(chan error, 1)
 	go func() {
-		logger.Info("starting server", "addr", srv.Addr)
+		logger.Info("starting server", "addr", srv.Addr, "database", databasePath)
 		serverErr <- srv.ListenAndServe()
 	}()
 
@@ -61,4 +72,11 @@ func main() {
 			os.Exit(1)
 		}
 	}
+}
+
+func envOrDefault(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
 }
