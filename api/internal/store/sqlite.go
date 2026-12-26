@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/crnvl96/meowdoku/api/internal/game"
+	"github.com/crnvl96/meowdoku/api/internal/store/db"
 )
 
 const (
@@ -23,26 +25,13 @@ const (
 // ErrBoardSizeMismatch reports a board whose size does not match the current puzzle.
 var ErrBoardSizeMismatch = errors.New("board size does not match current puzzle")
 
-const schema = `
-CREATE TABLE IF NOT EXISTS puzzles (
-	id TEXT PRIMARY KEY,
-	size INTEGER NOT NULL CHECK (size > 0),
-	regions TEXT NOT NULL,
-	difficulty TEXT NOT NULL,
-	solution TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS boards (
-	id INTEGER PRIMARY KEY CHECK (id = 1),
-	puzzle_id TEXT NOT NULL REFERENCES puzzles(id),
-	cells TEXT NOT NULL,
-	revision INTEGER NOT NULL DEFAULT 0
-);
-`
+//go:embed migrations/schema.sql
+var schema string
 
 // SQLite stores the current puzzle and board in a SQLite database.
 type SQLite struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *db.Queries
 }
 
 // OpenSQLite opens or creates the database, migrates the schema, and seeds the starter puzzle.
@@ -56,24 +45,24 @@ func OpenSQLite(ctx context.Context, path string) (*SQLite, error) {
 		}
 	}
 
-	db, err := sql.Open("sqlite", path)
+	sqlDB, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
-	db.SetMaxOpenConns(1)
+	sqlDB.SetMaxOpenConns(1)
 
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
+	if err := sqlDB.PingContext(ctx); err != nil {
+		_ = sqlDB.Close()
 		return nil, fmt.Errorf("ping sqlite: %w", err)
 	}
 
-	store := &SQLite{db: db}
+	store := &SQLite{db: sqlDB, queries: db.New(sqlDB)}
 	if err := store.migrate(ctx); err != nil {
-		_ = db.Close()
+		_ = sqlDB.Close()
 		return nil, err
 	}
 	if err := store.seed(ctx); err != nil {
-		_ = db.Close()
+		_ = sqlDB.Close()
 		return nil, err
 	}
 	return store, nil
@@ -130,26 +119,21 @@ func (s *SQLite) seed(ctx context.Context) error {
 	defer func() {
 		_ = tx.Rollback()
 	}()
+	queries := s.queries.WithTx(tx)
 
-	if _, err := tx.ExecContext(
-		ctx,
-		`INSERT OR IGNORE INTO puzzles (id, size, regions, difficulty, solution)
-		 VALUES (?, ?, ?, ?, ?)`,
-		puzzle.ID,
-		puzzle.Size,
-		string(regionsJSON),
-		string(puzzle.Difficulty),
-		string(solutionJSON),
-	); err != nil {
+	if err := queries.InsertPuzzleIfMissing(ctx, db.InsertPuzzleIfMissingParams{
+		ID:         puzzle.ID,
+		Size:       int64(puzzle.Size),
+		Regions:    string(regionsJSON),
+		Difficulty: string(puzzle.Difficulty),
+		Solution:   string(solutionJSON),
+	}); err != nil {
 		return fmt.Errorf("seed puzzle: %w", err)
 	}
-	if _, err := tx.ExecContext(
-		ctx,
-		`INSERT OR IGNORE INTO boards (id, puzzle_id, cells, revision)
-		 VALUES (1, ?, ?, 0)`,
-		puzzle.ID,
-		string(cellsJSON),
-	); err != nil {
+	if err := queries.InsertBoardIfMissing(ctx, db.InsertBoardIfMissingParams{
+		PuzzleID: puzzle.ID,
+		Cells:    string(cellsJSON),
+	}); err != nil {
 		return fmt.Errorf("seed board: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -160,39 +144,31 @@ func (s *SQLite) seed(ctx context.Context) error {
 
 // LoadBoard loads the current puzzle and its saved board.
 func (s *SQLite) LoadBoard(ctx context.Context) (game.Puzzle, game.Board, error) {
-	var (
-		puzzleID     string
-		size         int
-		regionsJSON  string
-		difficulty   string
-		solutionJSON string
-		cellsJSON    string
-	)
-	err := s.db.QueryRowContext(
-		ctx,
-		`SELECT p.id, p.size, p.regions, p.difficulty, p.solution, b.cells
-		 FROM boards b
-		 JOIN puzzles p ON p.id = b.puzzle_id
-		 WHERE b.id = 1`,
-	).Scan(&puzzleID, &size, &regionsJSON, &difficulty, &solutionJSON, &cellsJSON)
+	row, err := s.queries.GetCurrentBoard(ctx)
 	if err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("load board row: %w", err)
 	}
 
 	var regions []int
-	if err := json.Unmarshal([]byte(regionsJSON), &regions); err != nil {
+	if err := json.Unmarshal([]byte(row.Regions), &regions); err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode regions: %w", err)
 	}
 	var solution []game.Position
-	if err := json.Unmarshal([]byte(solutionJSON), &solution); err != nil {
+	if err := json.Unmarshal([]byte(row.Solution), &solution); err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode solution: %w", err)
 	}
 	var cells []game.Cell
-	if err := json.Unmarshal([]byte(cellsJSON), &cells); err != nil {
+	if err := json.Unmarshal([]byte(row.Cells), &cells); err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("decode cells: %w", err)
 	}
 
-	puzzle, err := game.NewPuzzle(puzzleID, size, regions, game.Difficulty(difficulty), solution)
+	puzzle, err := game.NewPuzzle(
+		row.ID,
+		int(row.Size),
+		regions,
+		game.Difficulty(row.Difficulty),
+		solution,
+	)
 	if err != nil {
 		return game.Puzzle{}, game.Board{}, fmt.Errorf("validate stored puzzle: %w", err)
 	}
@@ -221,26 +197,17 @@ func (s *SQLite) SaveBoard(ctx context.Context, board game.Board) error {
 	defer func() {
 		_ = tx.Rollback()
 	}()
+	queries := s.queries.WithTx(tx)
 
-	var puzzleSize int
-	if err := tx.QueryRowContext(
-		ctx,
-		`SELECT p.size
-		 FROM boards b
-		 JOIN puzzles p ON p.id = b.puzzle_id
-		 WHERE b.id = 1`,
-	).Scan(&puzzleSize); err != nil {
+	puzzleSize, err := queries.GetCurrentPuzzleSize(ctx)
+	if err != nil {
 		return fmt.Errorf("load current puzzle size: %w", err)
 	}
-	if validated.Size != puzzleSize {
+	if validated.Size != int(puzzleSize) {
 		return fmt.Errorf("%w: got %d, want %d", ErrBoardSizeMismatch, validated.Size, puzzleSize)
 	}
 
-	result, err := tx.ExecContext(
-		ctx,
-		`UPDATE boards SET cells = ?, revision = revision + 1 WHERE id = 1`,
-		string(cellsJSON),
-	)
+	result, err := queries.UpdateCurrentBoardCells(ctx, string(cellsJSON))
 	if err != nil {
 		return fmt.Errorf("update board: %w", err)
 	}

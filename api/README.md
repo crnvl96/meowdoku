@@ -22,6 +22,14 @@ Build the binary:
 make build
 ```
 
+## SQL code generation
+
+SQLite schema lives in `internal/store/migrations/schema.sql`, queries in `internal/store/queries.sql`, and generated Go code in `internal/store/db`. sqlc is pinned as a Go tool in `go.mod`:
+
+```sh
+make generate
+```
+
 ## Container
 
 ```sh
@@ -42,6 +50,7 @@ make check
 `make check` is the deterministic verification gate. It runs:
 
 - `go mod tidy -diff` and `go mod verify`
+- `sqlc compile` and `sqlc diff` (validates queries/schema and generated code freshness)
 - `go build -trimpath ./...`
 - `go vet ./...`
 - `golangci-lint config verify`
@@ -51,7 +60,8 @@ make check
 
 Additional targets:
 
-- `make fix` — applies safe automatic fixes (`go mod tidy`, `go fix`, `golangci-lint fmt`, `golangci-lint run --fix`); review the diff and rerun `make check`
+- `make generate` — regenerates sqlc code from the schema and queries
+- `make fix` — applies safe automatic fixes (`sqlc generate`, `go mod tidy`, `go fix`, `golangci-lint fmt`, `golangci-lint run --fix`); review the diff and rerun `make check`
 - `make fmt` / `make fmt-check` / `make lint` / `make vet` / `make test` — individual checks
 - `make test-race` — runs tests with the race detector
 - `make test-shuffle` — runs tests in randomized order (Go prints the seed for replay)

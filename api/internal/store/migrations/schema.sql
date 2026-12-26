@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS puzzles (
+	id TEXT PRIMARY KEY,
+	size INTEGER NOT NULL CHECK (size > 0),
+	regions TEXT NOT NULL,
+	difficulty TEXT NOT NULL,
+	solution TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS boards (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	puzzle_id TEXT NOT NULL REFERENCES puzzles(id),
+	cells TEXT NOT NULL,
+	revision INTEGER NOT NULL DEFAULT 0
+);

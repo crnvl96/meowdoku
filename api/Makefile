@@ -1,14 +1,18 @@
 GO ?= go
 GOLANGCI_LINT = $(GO) tool golangci-lint
 GOVULNCHECK = $(GO) tool govulncheck
+SQLC = $(GO) tool sqlc
 
-.PHONY: run build fmt fmt-check fix lint vet test test-race test-shuffle vuln check
+.PHONY: run build generate fmt fmt-check fix lint vet test test-race test-shuffle vuln check
 
 run:
 	$(GO) run ./cmd/api
 
 build:
 	$(GO) build -trimpath -o bin/api ./cmd/api
+
+generate:
+	$(SQLC) generate
 
 fmt:
 	$(GOLANGCI_LINT) fmt ./...
@@ -17,6 +21,7 @@ fmt-check:
 	$(GOLANGCI_LINT) fmt --diff ./...
 
 fix:
+	$(SQLC) generate
 	$(GO) mod tidy
 	$(GO) fix ./...
 	$(GOLANGCI_LINT) fmt ./...
@@ -43,6 +48,8 @@ vuln:
 check:
 	$(GO) mod tidy -diff
 	$(GO) mod verify
+	$(SQLC) compile
+	$(SQLC) diff
 	$(GO) build -trimpath ./...
 	$(GO) vet ./...
 	$(GOLANGCI_LINT) config verify
