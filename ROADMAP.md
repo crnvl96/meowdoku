@@ -34,6 +34,30 @@ Add some kind of cryptography in the application layer so that the player cannot
 - **Schemas and versioning:** If encrypted fields are added to snapshots, how are key rotation, format versions, and old saved games handled?
 - **Implementation risk:** If pursued, use standard vetted primitives/tooling rather than custom cryptography, but treat it as obfuscation unless the trust boundary moves to the server.
 
+### 2. Generic palette/theme engine loaded from a data file
+
+**Status:** Idea — needs design and feasibility study  
+**Captured:** 2026-12-26  
+**Related:** [`app/src/styles/tokens.css`](app/src/styles/tokens.css), [`app/src/components/Cell/Cell.tsx`](app/src/components/Cell/Cell.tsx)
+
+#### Context
+
+Theme colors currently live in `app/src/styles/tokens.css` as hardcoded CSS custom properties (a Root Loops palette mapped to semantic tokens and region colors). Components consume the tokens through CSS Modules, but changing the palette means editing CSS by hand. The game also needs enough distinct color assignments to mark every board region clearly.
+
+#### Idea
+
+Add a generic theme engine that takes a palette definition from a JSON (or YAML) file and applies it to the app automatically, replacing the hardcoded palette values in `tokens.css`. Changing the file — or selecting a bundled theme — would restyle the whole game, including semantic colors (background, text, borders, danger, success) and region colors, without touching component CSS.
+
+#### Questions to study
+
+- **File format and loading:** JSON is directly importable/parseable in the browser; YAML needs extra tooling or build-time conversion. Should themes be loaded at build time, fetched at runtime, or both? Where should theme files live and how does Vite bundle them?
+- **Schema and validation:** Define a typed theme schema (semantic tokens, region palette, optional light/dark variants) and validate palette files at startup/build time. What happens on missing, malformed, or incomplete palettes — fall back to a default theme?
+- **Token mapping:** How much of `tokens.css` becomes generated/applied CSS custom properties? How should region colors be assigned when a palette has fewer colors than board regions, and how do we avoid confusing adjacent regions?
+- **Accessibility:** Ensure generated themes meet contrast requirements for text, focus rings, marks, and violations. Should the engine verify contrast or expose a warning?
+- **Switching and persistence:** Is this a build-time theme only, or should players switch themes in-app? If switchable, where is the selection stored (local storage / snapshot) and how does it interact with offline play?
+- **Styling boundary:** Keep component styling in CSS Modules and design tokens as CSS custom properties; the engine should produce/update tokens, not inline styles throughout components.
+- **Future scope:** Could the same engine support high-contrast, seasonal, or user-authored themes? Any need for a theme editor later?
+
 ## Open questions to settle
 
 Questions to settle before implementing [local-first generation and sync](docs/local-first-sync.md). The overall boundary is agreed; the details below are still open.

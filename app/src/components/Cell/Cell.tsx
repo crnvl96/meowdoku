@@ -1,8 +1,10 @@
-import type { ReactElement } from 'react'
+import type { CSSProperties, ReactElement } from 'react'
 
 import type { CellState } from '../../game/cell'
 
 import styles from './Cell.module.css'
+
+const REGION_COLOR_COUNT = 12
 
 const stateAriaLabels: Record<CellState, string> = {
   excluded: 'Excluded cell',
@@ -13,6 +15,8 @@ const stateAriaLabels: Record<CellState, string> = {
 export type CellProps = {
   readonly state: CellState
   readonly label?: string
+  readonly region?: number | undefined
+  readonly invalid?: boolean
   readonly onPress?: () => void
 }
 
@@ -30,19 +34,30 @@ function Mark({ state }: { readonly state: CellState }): ReactElement | null {
   return null
 }
 
-export function Cell({ label, onPress, state }: CellProps): ReactElement {
-  const ariaLabel =
+export function Cell({ invalid = false, label, onPress, region, state }: CellProps): ReactElement {
+  const baseAriaLabel =
     label === undefined
       ? stateAriaLabels[state]
       : `${label}: ${stateAriaLabels[state].toLowerCase()}`
+  const ariaLabel = invalid ? `${baseAriaLabel}, breaks a rule` : baseAriaLabel
+  const style =
+    region === undefined
+      ? undefined
+      : ({
+          '--cell-region-color': `var(--color-region-${String(region % REGION_COLOR_COUNT)})`,
+        } as CSSProperties)
+  const dataRegion = region === undefined ? undefined : String(region)
 
   if (onPress !== undefined) {
     return (
       <button
         aria-label={ariaLabel}
         className={styles['cell']}
+        data-invalid={String(invalid)}
+        data-region={dataRegion}
         data-state={state}
         onClick={onPress}
+        style={style}
         type="button"
       >
         <Mark state={state} />
@@ -51,7 +66,15 @@ export function Cell({ label, onPress, state }: CellProps): ReactElement {
   }
 
   return (
-    <div aria-label={ariaLabel} className={styles['cell']} data-state={state} role="img">
+    <div
+      aria-label={ariaLabel}
+      className={styles['cell']}
+      data-invalid={String(invalid)}
+      data-region={dataRegion}
+      data-state={state}
+      role="img"
+      style={style}
+    >
       <Mark state={state} />
     </div>
   )

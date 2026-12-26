@@ -6,6 +6,7 @@ import type { Board, BoardCell, BoardSnapshot } from './api/board'
 import { loadBoard, saveBoard } from './api/board'
 import App from './App'
 import type { CellState } from './game/cell'
+import { createPuzzle } from './game/factory'
 
 vi.mock('./api/board', () => ({
   loadBoard: vi.fn(),
@@ -41,6 +42,16 @@ function boardWithFirstCell(state: CellState): Board {
     ...snapshotWithFirstCell(state),
     solved: false,
   }
+}
+
+function snapshotWithCats(
+  positions: ReadonlyArray<readonly [row: number, col: number]>,
+): BoardSnapshot {
+  const cells = unmarkedCells.map((cell) => ({ ...cell }))
+  for (const [row, col] of positions) {
+    cells[row * 4 + col] = { state: 'occupied' }
+  }
+  return { cells, size: 4 }
 }
 
 beforeEach((): void => {
@@ -103,6 +114,115 @@ describe('App', (): void => {
       screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' }),
     ).toBeInTheDocument()
     expect(saveBoardMock).toHaveBeenLastCalledWith(snapshotWithFirstCell('unmarked'))
+  })
+
+  it('renders the local puzzle region colors on the board', async (): Promise<void> => {
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+
+    const firstCell = screen.getByRole('button', {
+      name: 'Row 1, column 1: unmarked cell',
+    })
+    expect(firstCell).toHaveAttribute('data-region', '0')
+    expect(firstCell).toHaveAttribute('data-invalid', 'false')
+    expect(firstCell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-0)')
+
+    const regionOneCell = screen.getByRole('button', {
+      name: 'Row 1, column 3: unmarked cell',
+    })
+    expect(regionOneCell).toHaveAttribute('data-region', '1')
+    expect(regionOneCell.style.getPropertyValue('--cell-region-color')).toBe(
+      'var(--color-region-1)',
+    )
+  })
+
+  it('shows violation feedback for cats that break a rule', async (): Promise<void> => {
+    loadBoardMock.mockResolvedValue({
+      ...snapshotWithCats([
+        [0, 1],
+        [0, 3],
+      ]),
+      solved: false,
+    })
+
+    render(<App />)
+
+    const firstCat = await screen.findByRole('button', {
+      name: 'Row 1, column 2: cell with a cat, breaks a rule',
+    })
+    const secondCat = screen.getByRole('button', {
+      name: 'Row 1, column 4: cell with a cat, breaks a rule',
+    })
+    expect(firstCat).toHaveAttribute('data-invalid', 'true')
+    expect(secondCat).toHaveAttribute('data-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Row 1, column 1: unmarked cell' })).toHaveAttribute(
+      'data-invalid',
+      'false',
+    )
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'violation')
+    expect(screen.getByRole('status')).toHaveTextContent('Two cats cannot share a row.')
+  })
+
+  it('summarizes multiple rule breaks', async (): Promise<void> => {
+    loadBoardMock.mockResolvedValue({
+      ...snapshotWithCats([
+        [0, 0],
+        [0, 1],
+      ]),
+      solved: false,
+    })
+
+    render(<App />)
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Row 1, column 1: cell with a cat, breaks a rule',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Two cats cannot share a row. (3 rule breaks)',
+    )
+  })
+
+  it('updates placement feedback during play', async (): Promise<void> => {
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(loadBoardMock).toHaveBeenCalledTimes(1)
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 2: unmarked cell' }))
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 2: excluded cell' }))
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'playing')
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 4 cats placed.')
+
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 4: unmarked cell' }))
+    await user.click(screen.getByRole('button', { name: 'Row 1, column 4: excluded cell' }))
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat, breaks a rule' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'violation')
+    expect(screen.getByRole('status')).toHaveTextContent('Two cats cannot share a row.')
+  })
+
+  it('shows solved feedback for the puzzle solution', async (): Promise<void> => {
+    const puzzle = createPuzzle(4)
+    loadBoardMock.mockResolvedValue({
+      ...snapshotWithCats(puzzle.solution.map((position) => [position.row, position.col])),
+      solved: true,
+    })
+
+    render(<App />)
+
+    expect(
+      await screen.findByText('Puzzle solved! Every row, column, and region has one cat.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-status', 'solved')
+    expect(
+      screen.getByRole('button', { name: 'Row 1, column 2: cell with a cat' }),
+    ).toHaveAttribute('data-invalid', 'false')
   })
 
   it('stays playable when loading and saving fail', async (): Promise<void> => {

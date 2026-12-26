@@ -6,8 +6,17 @@ import { loadBoard, saveBoard } from './api/board'
 import { Cell } from './components/Cell/Cell'
 import { nextCellState } from './game/cell'
 import { BOARD_SIZE, createBoard, createPuzzle } from './game/factory'
+import type { RuleName } from './game/ruleset'
+import { evaluateRules, isSolved } from './game/ruleset'
 
 import styles from './App.module.css'
+
+const violationMessages: Record<RuleName, string> = {
+  column: 'Two cats cannot share a column.',
+  region: 'Each colored region can hold only one cat.',
+  row: 'Two cats cannot share a row.',
+  touching: 'Cats cannot touch, not even diagonally.',
+}
 
 function App(): ReactElement {
   const [puzzle] = useState(() => createPuzzle(BOARD_SIZE))
@@ -43,6 +52,25 @@ function App(): ReactElement {
     })
   }
 
+  const violations = evaluateRules(board, puzzle)
+  const solved = isSolved(board, puzzle)
+  const invalidIndices = new Set<number>()
+  for (const violation of violations) {
+    for (const position of violation.cells) {
+      invalidIndices.add(position.row * board.size + position.col)
+    }
+  }
+  const occupiedCount = board.cells.filter((cell) => cell.state === 'occupied').length
+  const firstViolation = violations[0]
+  const status = solved
+    ? 'Puzzle solved! Every row, column, and region has one cat.'
+    : firstViolation === undefined
+      ? `${String(occupiedCount)} of ${String(puzzle.size)} cats placed.`
+      : violations.length === 1
+        ? violationMessages[firstViolation.rule]
+        : `${violationMessages[firstViolation.rule]} (${String(violations.length)} rule breaks)`
+  const statusKind = solved ? 'solved' : firstViolation === undefined ? 'playing' : 'violation'
+
   return (
     <main className={styles['app']}>
       <h1 className={styles['visuallyHidden']}>Meowdoku</h1>
@@ -56,16 +84,21 @@ function App(): ReactElement {
           const label = `Row ${String(row)}, column ${String(column)}`
           return (
             <Cell
+              invalid={invalidIndices.has(index)}
               key={label}
               label={label}
               onPress={() => {
                 handlePress(index)
               }}
+              region={puzzle.regions[index]}
               state={cell.state}
             />
           )
         })}
       </div>
+      <p aria-live="polite" className={styles['status']} data-status={statusKind} role="status">
+        {status}
+      </p>
     </main>
   )
 }

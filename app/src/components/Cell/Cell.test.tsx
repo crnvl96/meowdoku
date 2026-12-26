@@ -46,4 +46,15 @@ describe('Cell', (): void => {
     await user.click(screen.getByRole('button', { name: 'Unmarked cell' }))
     expect(onPress).toHaveBeenCalledTimes(1)
   })
+
+  it('applies region colors and marks invalid placements', (): void => {
+    render(<Cell invalid label="Row 1, column 1" region={3} state="occupied" />)
+
+    const cell = screen.getByRole('img', {
+      name: 'Row 1, column 1: cell with a cat, breaks a rule',
+    })
+    expect(cell).toHaveAttribute('data-invalid', 'true')
+    expect(cell).toHaveAttribute('data-region', '3')
+    expect(cell.style.getPropertyValue('--cell-region-color')).toBe('var(--color-region-3)')
+  })
 })
